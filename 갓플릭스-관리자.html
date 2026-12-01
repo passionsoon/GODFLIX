@@ -200,6 +200,13 @@ table.rg-t tr.zero td{color:var(--g3);}
 .grade-sel{font-family:var(--font);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:var(--white);padding:6px 6px;font-size:12.5px;}
 .push-chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--g2);cursor:pointer;user-select:none;}
 .push-chk input{width:16px;height:16px;accent-color:var(--red);}
+/* 🖼 사진 올리기 (드라이브) */
+[data-imgdrop].img-over{outline:2px dashed #4a9eff;outline-offset:4px;border-radius:8px;}
+.drive-badge{font-size:10px;font-weight:700;background:rgba(74,158,255,.15);color:#4a9eff;border:1px solid rgba(74,158,255,.3);border-radius:10px;padding:2px 8px;}
+.e-thumb-row{display:flex;gap:8px;align-items:stretch;}
+.e-thumb-row input{flex:1;min-width:0;}
+.e-thumb-up{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:var(--g1);border-radius:6px;padding:0 12px;font-size:12.5px;font-weight:600;white-space:nowrap;font-family:var(--font);cursor:pointer;}
+.e-thumb-prev{display:block;height:64px;max-width:120px;object-fit:cover;border-radius:6px;margin-top:8px;border:1px solid rgba(255,255,255,.1);}
 /* 🔔 폰 알림 명단 */
 .pl-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px;}
 .pl-tab{font-family:var(--font);font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--g2);cursor:pointer;}
@@ -869,22 +876,23 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
           <input type="text" id="vid-desc" placeholder="영상 설명">
         </div>
       </div>
-      <div class="field" style="margin-bottom:16px;">
+      <div class="field" style="margin-bottom:16px;" data-imgdrop="new">
         <label style="display:flex;align-items:center;gap:8px;">
           썸네일
+          <span id="thumb-drive-badge" class="drive-badge" style="display:none">☁️ 드라이브에 저장됨</span>
           <span id="thumb-auto-badge" style="display:none;font-size:10px;font-weight:700;background:rgba(80,200,120,.15);color:#50C878;border:1px solid rgba(80,200,120,.3);border-radius:10px;padding:2px 8px;">⚡ 자동 추출됨</span>
           <span id="thumb-loading-badge" style="display:none;font-size:10px;color:var(--g4);">⏳ 썸네일 불러오는 중…</span>
         </label>
         <div style="display:flex;gap:8px;margin-bottom:8px;">
           <input type="text" id="vid-thumb-url" placeholder="Vimeo URL 입력 시 자동 추출 · Drive 링크도 가능" oninput="onThumbUrlInput(this.value)" style="flex:1;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.1);border-radius:6px;padding:12px 16px;font-size:14px;color:var(--white);">
-          <button type="button" onclick="document.getElementById('thumb-file').click()" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:var(--g1);border-radius:6px;padding:0 16px;font-size:13px;font-weight:600;white-space:nowrap;">📁 직접 선택</button>
+          <button type="button" onclick="document.getElementById('thumb-file').click()" title="사진을 고르면 구글 드라이브에 저장하고 링크를 넣어 줘요" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:var(--g1);border-radius:6px;padding:0 16px;font-size:13px;font-weight:600;white-space:nowrap;">📁 사진 올리기</button>
         </div>
         <input type="file" id="thumb-file" accept="image/*" style="display:none" onchange="handleThumbSelect(this)">
         <div id="thumb-preview-wrap" style="display:none;position:relative;height:120px;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.1);">
           <img id="thumb-preview" src="" style="width:100%;height:100%;object-fit:cover;">
           <button onclick="clearThumb()" style="position:absolute;top:6px;right:6px;background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.3);color:var(--white);border-radius:50%;width:26px;height:26px;font-size:13px;">✕</button>
         </div>
-        <div id="thumb-empty" style="border:2px dashed rgba(255,255,255,.1);border-radius:8px;padding:16px;text-align:center;color:var(--g4);font-size:13px;">🖼 썸네일 없음 · Vimeo URL 입력 시 자동으로 가져옵니다</div>
+        <div id="thumb-empty" style="border:2px dashed rgba(255,255,255,.1);border-radius:8px;padding:16px;text-align:center;color:var(--g4);font-size:13px;">🖼 썸네일 없음 · <b>📁 사진 올리기</b>를 누르거나, 사진을 여기로 끌어다 놓거나, 복사해서 위 칸에 붙여넣기(Ctrl+V) 하면 구글 드라이브에 저장되고 링크가 자동으로 들어가요</div>
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <button class="btn-primary" onclick="saveVideo()">🎬 영상 등록</button>
@@ -968,6 +976,7 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
           <div style="font-size:14px;font-weight:600;color:var(--g1);">CSV 파일을 드래그하거나 클릭해서 선택</div>
           <div style="font-size:12px;color:var(--g3);margin-top:4px;">.csv 파일만 지원</div>
         </div>
+        <input type="file" id="edit-thumb-file" accept="image/*" style="display:none" onchange="handleEditThumbSelect(this)">
         <input type="file" id="csv-file-input" accept=".csv" style="display:none" onchange="handleCsvFile(this)">
         <!-- 미리보기 -->
         <div id="csv-preview" style="display:none;margin-top:12px;">
@@ -2842,16 +2851,20 @@ function renderVideoList() {
             placeholder="Vimeo ID 또는 https://vimeo.com/... (오류 영상 교체 시 수정)"
             oninput="onEditVimeoUrlInput(this.value,'${v.id}')">
         </div>
-        <div class="field" style="margin-bottom:12px;">
+        <div class="field" style="margin-bottom:12px;" data-imgdrop="edit:${v.id}">
           <label style="display:flex;align-items:center;gap:8px;">
             썸네일 URL
             <span id="e-thumb-badge-${v.id}" style="display:none;font-size:10px;font-weight:700;background:rgba(80,200,120,.15);color:#50C878;border:1px solid rgba(80,200,120,.3);border-radius:10px;padding:2px 8px;">⚡ 자동 추출됨</span>
             <span id="e-thumb-loading-${v.id}" style="display:none;font-size:10px;color:var(--g4);">⏳ 불러오는 중…</span>
             ${!v.thumbnail && v.url ? `<button type="button" onclick="fetchVimeoThumbForEdit('${extractVimeoId(v.url)}','${v.id}',true)" style="background:rgba(74,158,255,.15);border:1px solid rgba(74,158,255,.3);color:#4a9eff;border-radius:10px;padding:2px 10px;font-size:10px;font-weight:700;cursor:pointer;">🔄 썸네일 가져오기</button>` : ''}
           </label>
+          <div class="e-thumb-row">
           <input type="text" id="e-thumb-${v.id}" value="${v.thumbnail||''}"
-            placeholder="공개 영상만 자동 추출 · 비공개는 Vimeo→영상→썸네일 우클릭→이미지 주소 복사"
+            placeholder="📁 사진 올리기 · 끌어다 놓기 · 붙여넣기(Ctrl+V) → 드라이브 링크 자동"
             oninput="(function(el){const c=convertDriveUrl(el.value);if(c!==el.value)el.value=c;})(this)">
+          <button type="button" class="e-thumb-up" onclick="pickEditThumb('${v.id}')" title="사진을 고르면 구글 드라이브에 저장하고 링크를 넣어 줘요">📁 사진 올리기</button>
+          </div>
+          <img id="e-thumb-prev-${v.id}" class="e-thumb-prev" alt="" src="${v.thumbnail||''}" style="${v.thumbnail?'':'display:none'}" onerror="this.style.display='none'">
         </div>
         <div style="display:flex;gap:8px;">
           <button class="btn-primary" style="padding:10px 20px;font-size:13px;" onclick="saveEdit('${v.id}')">저장</button>
@@ -3046,7 +3059,7 @@ function renderVidMissing(){
     ${noThumb.length ? `<div>🖼️ 썸네일 없음 ${noThumb.length}개 — 첫 화면 큰 배너에 안 나와요 ${btns(noThumb)}</div>` : ''}
     ${noLec.length ? `<div>👤 강사 없음 ${noLec.length}개 ${btns(noLec)}</div>` : ''}
     ${noDesc.length ? `<div>📝 설명 없음 ${noDesc.length}개 — 배너에 "강의를 시청하세요"만 보여요${noDesc.length === allVideos.length ? ' (모든 강의)' : ''} ${noDesc.length <= 12 ? btns(noDesc) : ''}</div>` : ''}
-    <div style="font-size:12px;color:var(--g3);margin-top:4px">※ 갓플릭스 영상은 비메오 공개 설정 때문에 썸네일을 비메오에서 자동으로 가져올 수 없어요. 편집에서 구글 드라이브 그림 링크나 사진 파일로 넣어 주세요.</div></div>`;
+    <div style="font-size:12px;color:var(--g3);margin-top:4px">※ 갓플릭스 영상은 비메오 공개 설정 때문에 썸네일을 비메오에서 자동으로 가져올 수 없어요. 편집 ▸ 📁 사진 올리기로 사진을 고르면 드라이브에 저장되고 링크가 자동으로 들어가요.</div></div>`;
 }
 function openVidEdit(id){
   const gf = document.getElementById('vid-filter-grade'); if (gf && gf.value) { gf.value = ''; renderVideoList(); }
@@ -3149,7 +3162,7 @@ function onThumbUrlInput(url) {
     clearThumb();
   }
 }
-function handleThumbSelect(input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{thumbDataUrl=e.target.result;showThumbPreview(e.target.result);};r.readAsDataURL(f);}
+function handleThumbSelect(input){const f=input.files[0];input.value='';if(!f)return;thumbUploadNew(f);}   // 고른 사진은 드라이브에 저장 → 링크로
 function showThumbPreview(src){document.getElementById('thumb-preview').src=src;document.getElementById('thumb-preview-wrap').style.display='block';document.getElementById('thumb-empty').style.display='none';}
 function clearThumb(){
   thumbDataUrl='';
@@ -3159,7 +3172,103 @@ function clearThumb(){
   const u=document.getElementById('vid-thumb-url');if(u)u.value='';
   const ab=document.getElementById('thumb-auto-badge');if(ab)ab.style.display='none';
   const lb=document.getElementById('thumb-loading-badge');if(lb)lb.style.display='none';
+  const db=document.getElementById('thumb-drive-badge');if(db)db.style.display='none';
 }
+
+/* 🖼 사진 → 구글 드라이브에 저장 → 링크 (매번 드라이브에 올리고 링크 복사할 필요 없음) */
+function prepImage(file){
+  return new Promise((ok, no) => {
+    if (!file || !/^image\//.test(file.type || '')) return no(new Error('사진 파일만 올릴 수 있어요'));
+    if (file.size > 30 * 1024 * 1024) return no(new Error('사진이 너무 커요 (30MB까지)'));
+    const rd = new FileReader();
+    rd.onerror = () => no(new Error('사진을 읽지 못했어요'));
+    rd.onload = () => {
+      const src = rd.result;
+      if (file.type === 'image/gif') return file.size <= 9e6 ? ok({ mime: 'image/gif', dataUrl: src }) : no(new Error('움직이는 사진(gif)은 9MB까지예요'));
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1600 / img.width, 1600 / img.height, 1);
+        if (file.type === 'image/png' && s === 1 && file.size < 2e6) return ok({ mime: 'image/png', dataUrl: src });   // 작은 png는 그대로 (투명 배경 유지)
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+        const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        ok({ mime: 'image/jpeg', dataUrl: c.toDataURL('image/jpeg', 0.88) });   // 큰 사진은 가로·세로 1600 이내로 줄여서 빠르게
+      };
+      img.onerror = () => no(new Error('이 사진 형식은 열 수 없어요 (jpg·png로 바꿔 주세요)'));
+      img.src = src;
+    };
+    rd.readAsDataURL(file);
+  });
+}
+async function uploadImage(file, name){
+  const p = await prepImage(file);
+  let r = null;
+  try {
+    const res = await fetch(SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ type: 'img_upload', pw: ADMIN_PW, name: name || '', mime: p.mime, b64: p.dataUrl.split(',')[1] }) });
+    r = await res.json();
+  } catch (e) { throw new Error('서버에 연결하지 못했어요. 잠시 후 다시 해 주세요'); }
+  if (!r || !r.success || !r.url) { if (r && /비밀번호 오류|다시 로그인/.test(r.error || '')) handleExpired(); throw new Error((r && r.error) || '올리지 못했어요'); }
+  return { url: r.url, preview: p.dataUrl };
+}
+let _imgBusy = 0;
+async function thumbUploadNew(f){
+  const lb = document.getElementById('thumb-loading-badge'), msg = document.getElementById('vid-msg');
+  if (_imgBusy) { showToast('사진을 올리는 중이에요. 잠시만요'); return; }
+  _imgBusy = 1;
+  if (lb) { lb.textContent = '⏳ 드라이브에 올리는 중…'; lb.style.display = ''; }
+  try {
+    const r = await uploadImage(f, document.getElementById('vid-title').value.trim() || '썸네일');
+    thumbDataUrl = r.url;
+    const u = document.getElementById('vid-thumb-url'); if (u) u.value = r.url;
+    showThumbPreview(r.preview);
+    const ab = document.getElementById('thumb-auto-badge'); if (ab) ab.style.display = 'none';
+    const db = document.getElementById('thumb-drive-badge'); if (db) db.style.display = '';
+    if (msg) showMsg(msg, '☁️ 사진을 드라이브에 올리고 링크를 넣었어요', 'ok');
+  } catch (e) { showMsg(msg, '❌ 사진 올리기 실패: ' + e.message, 'err'); }
+  finally { _imgBusy = 0; if (lb) { lb.style.display = 'none'; lb.textContent = '⏳ 썸네일 불러오는 중…'; } }
+}
+function pickEditThumb(id){ const f = document.getElementById('edit-thumb-file'); f.dataset.id = id; f.click(); }
+function handleEditThumbSelect(input){ const f = input.files[0], id = input.dataset.id; input.value = ''; if (f && id) thumbUploadEdit(id, f); }
+async function thumbUploadEdit(id, f){
+  const ld = document.getElementById('e-thumb-loading-' + id), msg = document.getElementById('edit-msg-' + id);
+  if (_imgBusy) { showToast('사진을 올리는 중이에요. 잠시만요'); return; }
+  _imgBusy = 1;
+  if (ld) { ld.textContent = '⏳ 드라이브에 올리는 중…'; ld.style.display = ''; }
+  try {
+    const v = allVideos.find(x => x.id === id);
+    const r = await uploadImage(f, ((document.getElementById('e-title-' + id) || {}).value || (v && v.title) || '썸네일').trim());
+    const inp = document.getElementById('e-thumb-' + id); if (inp) inp.value = r.url;
+    const pv = document.getElementById('e-thumb-prev-' + id); if (pv) { pv.src = r.preview; pv.style.display = ''; }
+    if (msg) showMsg(msg, '☁️ 드라이브에 올렸어요. 아래 저장을 눌러야 반영돼요', 'ok');
+  } catch (e) { if (msg) showMsg(msg, '❌ 사진 올리기 실패: ' + e.message, 'err'); else showToast('❌ ' + e.message); }
+  finally { _imgBusy = 0; if (ld) { ld.style.display = 'none'; ld.textContent = '⏳ 불러오는 중…'; } }
+}
+// 끌어다 놓기 · 붙여넣기(Ctrl+V)
+function imgFromData(dt){
+  if (!dt) return null;
+  for (const f of (dt.files || [])) if (/^image\//.test(f.type)) return f;
+  for (const it of (dt.items || [])) if (it.kind === 'file' && /^image\//.test(it.type)) { const f = it.getAsFile(); if (f) return f; }
+  return null;
+}
+function imgTarget(el){
+  if (!el || !el.closest) return null;
+  const z = el.closest('[data-imgdrop]'); return z ? z.getAttribute('data-imgdrop') : null;
+}
+function imgSend(t, f){ if (t === 'new') thumbUploadNew(f); else if (t && t.startsWith('edit:')) thumbUploadEdit(t.slice(5), f); }
+document.addEventListener('paste', e => {
+  const t = imgTarget(e.target); if (!t) return;
+  const f = imgFromData(e.clipboardData); if (!f) return;
+  e.preventDefault(); imgSend(t, f);
+});
+document.addEventListener('dragover', e => {
+  const z = e.target && e.target.closest && e.target.closest('[data-imgdrop]'); if (!z) return;
+  e.preventDefault(); z.classList.add('img-over');
+});
+document.addEventListener('dragleave', e => { const z = e.target && e.target.closest && e.target.closest('[data-imgdrop]'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('img-over'); });
+document.addEventListener('drop', e => {
+  const z = e.target && e.target.closest && e.target.closest('[data-imgdrop]'); if (!z) return;
+  e.preventDefault(); z.classList.remove('img-over');
+  const f = imgFromData(e.dataTransfer); if (f) imgSend(z.getAttribute('data-imgdrop'), f); else showToast('사진 파일을 끌어다 놓아 주세요');
+});
 
 /* ── DASHBOARD ── */
 function renderDashboard() {
@@ -3911,7 +4020,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')closePopup();});
 })();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.01-2';
+const APP_VER='2026.12.01-3';
 (function(){
   const PAGE=()=>location.pathname;
   let newVer=null, shown=false;
