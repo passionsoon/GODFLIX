@@ -198,6 +198,8 @@ table.rg-t tr.zero td{color:var(--g3);}
 .rc-item .d{color:var(--g2);margin-top:2px;word-break:keep-all;}
 .rc-item .t{color:var(--g3);font-size:12px;margin-top:3px;}
 .grade-sel{font-family:var(--font);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:var(--white);padding:6px 6px;font-size:12.5px;}
+.push-chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--g2);cursor:pointer;user-select:none;}
+.push-chk input{width:16px;height:16px;accent-color:var(--red);}
 .mx-grp td{background:#232323 !important;cursor:pointer;user-select:none;font-size:14px;font-weight:800;color:#fff;padding:10px 12px !important;text-align:left !important;border-top:2px solid rgba(255,255,255,.12);}
 .mx-grp.staff td{color:var(--g2);font-size:13px;}
 .mx-grp td small{font-weight:600;color:var(--g3);font-size:12px;margin-left:6px;}
@@ -875,6 +877,7 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <button class="btn-primary" onclick="saveVideo()">🎬 영상 등록</button>
+        <label class="push-chk push-only" style="display:none" title="알림을 켠 수강생 폰에 '새 강의가 올라왔어요' 알림을 보내요"><input type="checkbox" id="vid-push" checked> 📲 수강생에게 알림</label>
         <button class="btn-secondary" onclick="clearVideoForm()">초기화</button>
         <div class="msg" id="vid-msg"></div>
       </div>
@@ -1122,6 +1125,7 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <button class="btn-primary" onclick="saveNotice()">📢 등록</button>
+        <label class="push-chk push-only" style="display:none" title="알림을 켠 수강생 폰에 '새 공지' 알림을 보내요"><input type="checkbox" id="notice-push" checked> 📲 수강생에게 알림</label>
         <button class="btn-danger" onclick="deleteNotice()" style="padding:12px 18px;">삭제</button>
         <div class="msg" id="notice-msg"></div>
       </div>
@@ -1183,6 +1187,23 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
             <span style="font-size:12px;font-weight:700;" id="info-auto-refresh">OFF</span>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- 🔔 폰 알림 -->
+    <div class="panel" id="push-panel" style="margin-bottom:12px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="panel-title" style="margin:0">🔔 폰 알림 <span id="push-sum" style="font-size:13px;color:var(--g3);font-weight:600"></span></div>
+        <span style="flex:1"></span>
+        <button class="adm-btn" onclick="loadPushInfo(true)">🔄</button>
+      </div>
+      <div style="font-size:12px;color:var(--g3);margin:4px 0 10px;">새 강의·공지를 등록할 때 '📲 수강생에게 알림'에 체크하면, 알림을 켠 수강생 폰에 알림이 가요. 수강생은 앱의 내 메뉴 ▸ 🔔 폰 알림 받기로 켜요. (아이폰은 홈 화면에 추가한 갓플릭스에서만)</div>
+      <div id="push-send-box" style="display:none">
+        <div class="form-row cols2" style="margin-bottom:8px">
+          <div class="field"><label>제목</label><input type="text" id="push-title" maxlength="60" placeholder="예: 오늘 저녁 7시 모임 안내"></div>
+          <div class="field"><label>내용</label><input type="text" id="push-body" maxlength="200" placeholder="예: 늦지 않게 오세요 🙏"></div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><button class="btn-primary" id="push-send-btn" onclick="sendPushNow()">📲 지금 보내기</button><div class="msg" id="push-msg"></div></div>
       </div>
     </div>
 
@@ -1367,7 +1388,8 @@ function switchTab(t) {
   if (t==='range')    { if (_rg) renderRange(); else rgQuick(_rgQ || 'thisweek'); }   // 처음 들어가면 이번 주
   if (t==='dropoff')  loadDropoff(false);
   if (t==='dashboard') { renderCare(); loadLive(false); }
-  if (t==='settings') { initSettings(); loadClientErr(true); }
+  if (t==='settings') { initSettings(); loadClientErr(true); loadPushInfo(true); }
+  if (t==='videos' || t==='notice') loadPushInfo(false);
 }
 
 /* ════════════════════
@@ -2908,7 +2930,7 @@ async function saveVideo() {
     if (thumb.startsWith('data:')) thumb = await resizeThumb(thumb,400,225);
     // JSONP로 등록 — 응답으로 성공/실패 확인 가능
     const r = await api({
-      action:'save_video', pw:ADMIN_PW,
+      action:'save_video', pw:ADMIN_PW, push: pushWanted('vid-push') ? 1 : 0,
       data:JSON.stringify({title,url:vimeoId,grade,date,lecturer,description:desc,thumbnail:thumb})
     });
     if (r && r.success) {
@@ -2916,8 +2938,8 @@ async function saveVideo() {
       const newVideo = { id: r.id || String(Date.now()), title, url: vimeoId, grade, date, lecturer, description: desc, thumbnail: thumb };
       allVideos.unshift(newVideo);
       renderVideoList();
-      showMsg(msg,'✅ 등록 완료!','ok');
-      showToast('✅ 영상 등록 완료');
+      showMsg(msg,'✅ 등록 완료!' + pushResultText(r.push),'ok');
+      showToast('✅ 영상 등록 완료' + pushResultText(r.push));
       clearVideoForm();
       toggleVidForm(false);
       // 백그라운드에서 서버 목록과 동기화 (조용히)
@@ -3480,6 +3502,39 @@ async function loadRosterCheck(force){
     .finally(() => { _rcP = null; });
   return _rcP;
 }
+/* 🔔 폰 알림 (관리자) */
+let _push = null;
+function pushWanted(id){ const c = document.getElementById(id); return !!(c && c.checked && _push && _push.configured); }
+function pushResultText(p){
+  if (!p) return '';
+  if (p.skipped) return '';
+  if (p.error && !p.sent) return ' · ⚠️ 알림은 보내지 못했어요';
+  return p.sent ? ` · 📲 ${p.sent}대에 알림 보냄` : ' · (알림을 켠 수강생이 아직 없어요)';
+}
+async function loadPushInfo(force){
+  if (_push && !force) { renderPushInfo(); return; }
+  try { const r = await api({ action: 'push_info', pw: ADMIN_PW }); if (r && !r.error) { _push = r; renderPushInfo(); } } catch (e) {}
+}
+function renderPushInfo(){
+  const r = _push; if (!r) return;
+  const sum = document.getElementById('push-sum');
+  if (sum) sum.textContent = r.configured ? `· 켜진 분 ${r.people}명 (기기 ${r.devices}대)` : '· 아직 설정 전이에요';
+  const box = document.getElementById('push-send-box'); if (box) box.style.display = r.configured ? '' : 'none';
+  document.querySelectorAll('.push-only').forEach(e => { e.style.display = r.configured ? '' : 'none'; });
+}
+async function sendPushNow(){
+  const title = document.getElementById('push-title').value.trim(), body = document.getElementById('push-body').value.trim(), msg = document.getElementById('push-msg'), btn = document.getElementById('push-send-btn');
+  if (!title) { showMsg(msg, '제목을 적어 주세요.', 'err'); return; }
+  if (!_push || !_push.people) { showMsg(msg, '아직 알림을 켠 수강생이 없어요.', 'err'); return; }
+  if (!btn.dataset.arm || Date.now() - Number(btn.dataset.arm) > 5000) { btn.dataset.arm = String(Date.now()); btn.textContent = `${_push.people}명에게 보낼까요? 한 번 더 누르면 보내요`; setTimeout(() => { btn.textContent = '📲 지금 보내기'; }, 5100); return; }
+  btn.dataset.arm = ''; btn.disabled = true; btn.textContent = '보내는 중…';
+  try {
+    const r = await api({ action: 'push_send', pw: ADMIN_PW, title, body });
+    if (r && r.sent != null) { showMsg(msg, `✅ ${r.sent}대에 보냈어요` + (r.removed ? ` (꺼진 기기 ${r.removed}대는 목록에서 뺐어요)` : ''), 'ok'); document.getElementById('push-title').value = ''; document.getElementById('push-body').value = ''; loadPushInfo(true); }
+    else showMsg(msg, '❌ ' + ((r && (r.error || r.skipped)) || '보내지 못했어요'), 'err');
+  } catch (e) { showMsg(msg, '❌ 서버 연결 실패', 'err'); }
+  finally { btn.disabled = false; btn.textContent = '📲 지금 보내기'; }
+}
 async function addStudent(){
   const name=document.getElementById('stu-name').value.trim(),id=document.getElementById('stu-id').value.trim(),pw=document.getElementById('stu-pw').value.trim(),memo=document.getElementById('stu-memo').value.trim(),msg=document.getElementById('stu-msg');
   if(!name||!id||!pw){showMsg(msg,'이름, 아이디, 비밀번호를 모두 입력하세요.','err');return;}
@@ -3546,7 +3601,7 @@ function renderStudentDetail(){
 
 /* ── NOTICE ── */
 async function loadCurrentNotice(){const el=document.getElementById('notice-preview');if(!el)return;try{const r=await api({action:'getNotice'});el.textContent=(r&&r.text)?r.text:'현재 활성 공지가 없습니다.';if(r&&r.text)document.getElementById('notice-input').value=r.text;}catch(e){el.textContent='불러오기 실패: '+e.message;}}
-async function saveNotice(){const text=document.getElementById('notice-input').value.trim(),msg=document.getElementById('notice-msg');if(!text){showMsg(msg,'공지 내용을 입력해 주세요.','err');return;}showMsg(msg,'⏳ 등록 중…','ok');try{const r=await api({action:'save_notice',pw:ADMIN_PW,text});if(r&&r.success){showMsg(msg,'✅ 등록됐습니다!','ok');loadCurrentNotice();}else{showMsg(msg,'❌ '+(r&&r.error||'오류'),'err');}}catch(e){showMsg(msg,'❌ '+e.message,'err');}}
+async function saveNotice(){const text=document.getElementById('notice-input').value.trim(),msg=document.getElementById('notice-msg');if(!text){showMsg(msg,'공지 내용을 입력해 주세요.','err');return;}showMsg(msg,'⏳ 등록 중…','ok');try{const r=await api({action:'save_notice',pw:ADMIN_PW,text,push:pushWanted('notice-push')?1:0});if(r&&r.success){showMsg(msg,'✅ 등록됐습니다!'+pushResultText(r.push),'ok');loadCurrentNotice();}else{showMsg(msg,'❌ '+(r&&r.error||'오류'),'err');}}catch(e){showMsg(msg,'❌ '+e.message,'err');}}
 async function deleteNotice(){
   const msg=document.getElementById('notice-msg');
   // confirm() 대신 토스트 확인 방식
@@ -3825,7 +3880,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')closePopup();});
 })();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.11.24-1';
+const APP_VER='2026.12.01-1';
 (function(){
   const PAGE=()=>location.pathname;
   let newVer=null, shown=false;
