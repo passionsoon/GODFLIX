@@ -525,6 +525,31 @@ input{outline:none;font-family:'Pretendard Variable','Pretendard',-apple-system,
 .v-badge-grade.elem{background:var(--blue);}
 .v-badge-grade.mid{background:var(--green);color:#000;}
 .v-badge-grade.high{background:var(--red);}
+.v-badge-new{
+  position:absolute;top:7px;left:7px;z-index:5;
+  font-size:9px;font-weight:800;letter-spacing:.8px;
+  background:var(--red);color:#fff;padding:2px 7px;border-radius:3px;
+  box-shadow:0 0 0 1px rgba(255,255,255,.15);
+}
+/* 🔔 새 소식 카드 (앱을 열었을 때 새 강의·새 공지 안내, 폰 알림 켜기) */
+#news-pop{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  width:min(420px,calc(100vw - 24px));background:#1c1c1c;border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.6);
+  z-index:9000;padding:14px 14px 12px;transition:opacity .25s,transform .25s;color:var(--white);}
+#news-pop.show{opacity:1;pointer-events:auto;transform:translate(-50%,0);}
+.np-head{display:flex;align-items:center;font-size:15px;font-weight:800;margin-bottom:8px;}
+.np-x{margin-left:auto;background:none;border:none;color:var(--g3);font-size:18px;cursor:pointer;padding:2px 6px;}
+.np-tag{font-size:11px;font-weight:800;color:var(--red);white-space:nowrap;}
+.np-item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px;margin-top:6px;color:var(--white);font-family:inherit;cursor:pointer;}
+.np-item:hover{background:rgba(255,255,255,.09);}
+.np-t{flex:1;min-width:0;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.np-go{color:var(--g2);font-size:12px;}
+.np-notice{background:rgba(229,9,20,.08);border:1px solid rgba(229,9,20,.25);border-radius:10px;padding:10px 12px;margin-top:6px;}
+.np-nt{font-size:13.5px;line-height:1.5;margin-top:3px;color:var(--g1);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;}
+.np-more{font-size:12px;color:var(--g3);margin-top:6px;}
+.np-push{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--g2);margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);}
+.np-push button,.np-btn{background:var(--red);color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;}
+.np-push button.gray,.np-btn.gray{background:rgba(255,255,255,.12);}
+.np-guide{font-size:13px;line-height:1.6;color:var(--g1);}
 .v-badge-watching{
   position:absolute;top:7px;left:7px;z-index:5;
   font-size:9px;font-weight:700;
@@ -1551,6 +1576,7 @@ html{-webkit-overflow-scrolling:touch;}
       <button role="menuitem" onclick="hdrMenuGo('lt')">💌 받은 편지 <span class="lt-badge" id="lt-menu-badge" style="display:none"></span></button>
       <button role="menuitem" onclick="hdrMenuGo('bm')">📌 내 책갈피</button>
       <button role="menuitem" onclick="hdrMenuGo('mine')">📂 내가 쓴 글</button>
+      <button role="menuitem" id="hdr-push" style="display:none" onclick="hdrMenuGo('push')">🔔 폰 알림 받기</button>
       <button role="menuitem" onclick="hdrMenuGo('pw')">🔑 비밀번호 변경</button>
       <button role="menuitem" class="danger" onclick="hdrMenuGo('out')">🚪 나가기</button>
     </div>
@@ -2150,7 +2176,7 @@ async function doLogin(matched, idVal) {
   if (hint) hint.style.display = 'block';
   document.getElementById('search-bar-wrap').style.display = 'block';
   renderCatalog(); updateStats(); updateFeatured(latestIdx()); renderRecentRow();
-  initHeroCarousel(); loadNotice();
+  initHeroCarousel(); _newsDone=false; loadNotice(); updatePushMenu(); setTimeout(refreshPush, 8000);
   setTimeout(showPwaPrompt, 3000);
   showToast('환영합니다, ' + userName + ' 님!');
 }
@@ -2647,7 +2673,7 @@ async function init(){
   const cachedVideos = cacheGet(CACHE_VIDEOS_KEY, true);
   if (cachedVideos && cachedVideos.length) {
     VIDEOS = cachedVideos;
-    buildGradeTabs(); renderCatalog(); updateFeatured(latestIdx()); initHeroCarousel();
+    buildGradeTabs(); renderCatalog(); updateFeatured(latestIdx()); initHeroCarousel(); if(userName)setTimeout(checkNews,2500);
   } else {
     renderSkeleton(2, 5);
   }
@@ -2971,6 +2997,7 @@ function makeCard(v, vi, i){
     <div class="v-badge-grade ${gc}">${grade}</div>
     ${isDone?'<div class="v-badge-done">✓</div>':''}
     ${isWatched&&!isDone?`<div class="v-badge-watching">${remainLabel(maxR,dur)||'시청중'}</div>`:''}
+    ${!isDone&&!isWatched&&isNewVid(v)?'<div class="v-badge-new">NEW</div>':''}
     <div class="v-play-icon">
       <svg viewBox="0 0 24 24" fill="white">
         <circle cx="12" cy="12" r="12" fill="rgba(0,0,0,.5)"/>
@@ -4119,7 +4146,7 @@ document.addEventListener('click',e=>{ if(!e.target.closest('#hdr-menu'))closeHd
 document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeHdrMenu(); });
 function hdrMenuGo(k){
   closeHdrMenu();
-  if(k==='stats')openMyStats(); else if(k==='bm')openBmModal(); else if(k==='lt')openLtBox(); else if(k==='mine')showMyFeedback(); else if(k==='pw')openPwModal(); else if(k==='out')goToLogin();
+  if(k==='stats')openMyStats(); else if(k==='bm')openBmModal(); else if(k==='lt')openLtBox(); else if(k==='mine')showMyFeedback(); else if(k==='pw')openPwModal(); else if(k==='push'){ if(pushOn())disablePush(); else enablePush(); } else if(k==='out')goToLogin();
 }
 
 /* ══════════════════════════════════
@@ -4336,11 +4363,137 @@ function launchConfetti(){
 }
 
 /* ════════════════════════════
+   🔔 새 소식 (앱 안) · 폰 알림 (Firebase)
+════════════════════════════ */
+// Firebase 웹 설정 (공개돼도 괜찮은 값). 비어 있으면 폰 알림 기능은 보이지 않음 — 새 소식 안내는 그대로 동작
+const FCM_CFG = { apiKey:'AIzaSyCq15IzC8HbAjrSBO8JR7Z8WVtYlwd6yvA', authDomain:'godflix-ac3b7.firebaseapp.com', projectId:'godflix-ac3b7', storageBucket:'godflix-ac3b7.firebasestorage.app', messagingSenderId:'1083892073898', appId:'1:1083892073898:web:86662690df8a7cc1fb57d3' };
+const FCM_VAPID = 'BO35IgOVE2--iYz-_mV4T7X-JTJ-pFe23MqdeF95ghvBSTN29bOcBut7mgDSSsIvdHLJigxlB3mFhzpJIVP2AM8';
+let _noticeAt='', _noticeTxt='', _newsDone=false;
+function npEsc(t){ return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function vidUpAt(v){ const m=String((v&&v.id)||'').match(/(\d{12,})/); return m?Number(m[1]):0; }   // 강의 번호표에 들어 있는 올린 시각
+function isNewVid(v){ const t=vidUpAt(v); return t>0 && Date.now()-t < 10*864e5; }               // 올린 지 10일 안 = NEW
+function seenKey(){ return 'gf_seen_'+userName; }
+function getSeen(){ try{ return JSON.parse(localStorage.getItem(seenKey())||'null'); }catch(e){ return null; } }
+function markSeen(){ try{ localStorage.setItem(seenKey(), JSON.stringify({ v:VIDEOS.map(v=>v.id), n:_noticeAt||'' })); }catch(e){} }
+function checkNews(){
+  if(_newsDone||!userName||!authTok||!VIDEOS.length) return;
+  _newsDone=true;
+  openFromLink();
+  const seen=getSeen();
+  if(!seen){ markSeen(); setTimeout(maybeAskPush,15000); return; }   // 이 기기에서 처음: 지금 있는 것은 본 것으로
+  const sv=new Set(seen.v||[]);
+  const nv=VIDEOS.filter(v=>!sv.has(v.id) && !(((progressMap[v.id]||{}).maxReached||0)>30));
+  const nn=_noticeAt && _noticeAt!==seen.n ? _noticeTxt : '';
+  if(!nv.length && !nn){ markSeen(); setTimeout(maybeAskPush,15000); return; }
+  showNewsWhenFree(nv,nn,0);
+}
+// 다른 창(편지·영상·글쓰기)이 열려 있으면 닫힌 뒤에 보여 줌
+function showNewsWhenFree(nv,nn,tries){
+  const t=document.getElementById('toast');
+  const busy=['lt-pop','player-overlay','fb-modal','card-modal'].some(id=>{ const e=document.getElementById(id); return e&&e.classList.contains('show'); })
+    || !!(t&&t.classList.contains('show')&&t.querySelector('button'));   // 버튼 있는 안내(홈 화면 추가 등)가 떠 있으면 기다림
+  if(busy && tries<300){ setTimeout(()=>showNewsWhenFree(nv,nn,tries+1),1000); return; }
+  const items=nv.slice().sort((a,b)=>vidUpAt(b)-vidUpAt(a));
+  const vh=items.slice(0,3).map(v=>`<button class="np-item" onclick="newsOpen('${npEsc(v.id)}')"><span class="np-tag">🆕 새 강의</span><span class="np-t">${npEsc(v.title||'')}</span><span class="np-go">▶ 보기</span></button>`).join('');
+  newsShow(`<div class="np-head">🔔 새 소식<button class="np-x" onclick="closeNews()" aria-label="닫기">✕</button></div>`
+    + (nn?`<div class="np-notice"><span class="np-tag">📢 새 공지</span><div class="np-nt">${npEsc(nn)}</div></div>`:'')
+    + vh + (items.length>3?`<div class="np-more">외 ${items.length-3}개 강의도 새로 올라왔어요</div>`:'')
+    + pushOfferHtml());
+}
+function newsShow(html){ const b=document.getElementById('news-pop'); if(!b) return; b.innerHTML=html; b.classList.add('show'); }
+function closeNews(){ const b=document.getElementById('news-pop'); if(b) b.classList.remove('show'); markSeen(); }
+function newsOpen(id){ closeNews(); const i=VIDEOS.findIndex(v=>v.id===id); if(i>=0) selectVideo(i); }
+// 폰 알림을 눌러 들어온 경우: ?v=강의 → 그 강의 바로 열기
+function openFromLink(u){
+  try{
+    const q=new URL(u||location.href).searchParams, vid=q.get('v');
+    if(!u&&(q.has('v')||q.has('n'))) history.replaceState(null,'',location.pathname);
+    if(vid){ const i=VIDEOS.findIndex(v=>v.id===vid); if(i>=0) setTimeout(()=>selectVideo(i),300); }
+  }catch(e){}
+}
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.gfOpen&&userName) openFromLink(e.data.gfOpen); });
+
+/* 📲 폰 알림 */
+function pushSupported(){ return !!(FCM_CFG && FCM_VAPID && 'serviceWorker' in navigator && window.isSecureContext); }
+function canPushHere(){ return 'PushManager' in window && 'Notification' in window; }
+function pushOn(){ try{ return localStorage.getItem('gf_push_'+userName)==='1' && 'Notification' in window && Notification.permission==='granted'; }catch(e){ return false; } }
+function pushOfferHtml(){
+  if(!pushSupported() || pushOn()) return '';
+  if('Notification' in window && Notification.permission==='denied') return '';
+  return `<div class="np-push"><span style="flex:1;min-width:150px">📲 다음부터 새 강의·공지를 폰으로 바로 알려 드릴까요?</span><button onclick="enablePush()">알림 받기</button></div>`;
+}
+function maybeAskPush(){
+  if(!userName || !pushSupported() || pushOn()) return;
+  if(!canPushHere()) return;                                   // 아이폰 Safari(홈 화면 앱이 아님)는 메뉴에서만 안내
+  if('Notification' in window && Notification.permission==='denied') return;
+  const k='gf_push_ask_'+userName; let last=0; try{ last=Number(localStorage.getItem(k)||0); }catch(e){}
+  if(Date.now()-last < 14*864e5) return;
+  if(document.getElementById('news-pop').classList.contains('show')) return;
+  try{ localStorage.setItem(k,String(Date.now())); }catch(e){}
+  newsShow(`<div class="np-head">🔔 알림 받기<button class="np-x" onclick="closeNews()" aria-label="닫기">✕</button></div>
+    <div class="np-guide">새 강의나 공지가 올라오면 폰으로 바로 알려 드릴까요? (언제든 내 메뉴에서 끌 수 있어요)</div>
+    <div class="np-push" style="border:none;padding-top:4px"><span style="flex:1"></span><button class="gray" onclick="closeNews()">나중에</button><button onclick="enablePush()">알림 받기</button></div>`);
+}
+function showPushGuide(){
+  newsShow(`<div class="np-head">📲 아이폰에서 알림 받기<button class="np-x" onclick="closeNews()" aria-label="닫기">✕</button></div>
+    <div class="np-guide">아이폰은 갓플릭스를 <b>홈 화면에 추가</b>해야 알림을 받을 수 있어요.<br>① Safari 아래 가운데 <b>공유 버튼(□↑)</b>을 눌러요<br>② <b>홈 화면에 추가</b>를 눌러요<br>③ 홈 화면에 생긴 <b>갓플릭스</b>로 열고, 내 메뉴 ▸ <b>🔔 폰 알림 받기</b>를 눌러요</div>`);
+}
+let _fcmP=null;
+function loadScriptOnce(src){ return new Promise((ok,no)=>{ if(document.querySelector('script[src="'+src+'"]')) return ok(); const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>no(new Error('load')); document.head.appendChild(s); }); }
+async function fcmToken(){
+  if(!_fcmP) _fcmP=(async()=>{
+    await loadScriptOnce('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+    await loadScriptOnce('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+    if(!firebase.apps.length) firebase.initializeApp(FCM_CFG);
+    return firebase.messaging();
+  })().catch(e=>{ _fcmP=null; throw e; });
+  const m=await _fcmP;
+  const reg=await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  return m.getToken({ vapidKey:FCM_VAPID, serviceWorkerRegistration:reg });
+}
+function pushPost(body){ return fetch(SHEET_URL,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).catch(()=>{}); }
+function pushDev(){ return isIOS?'iPhone':/Android/i.test(navigator.userAgent)?'Android':'PC'; }
+async function enablePush(){
+  if(!pushSupported()) return;
+  if(!canPushHere()){ if(isIOS) showPushGuide(); else showToast('이 브라우저는 폰 알림을 받을 수 없어요. 크롬이나 삼성 인터넷에서 열어 주세요.'); return; }
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){ showToast(perm==='denied'?'알림이 막혀 있어요. 폰 설정 ▸ 알림에서 갓플릭스를 허용해 주세요.':'알림 \'허용\'을 누르면 받을 수 있어요'); return; }
+    showToast('🔔 알림을 켜는 중…');
+    const token=await fcmToken(); if(!token) throw new Error('no token');
+    await pushPost({ type:'push_sub', tok:authTok, token, dev:pushDev() });
+    try{ localStorage.setItem('gf_push_'+userName,'1'); localStorage.setItem('gf_push_tk_'+userName,token); localStorage.setItem('gf_push_at_'+userName,String(Date.now())); }catch(e){}
+    const b=document.getElementById('news-pop'); if(b&&b.classList.contains('show')) closeNews();
+    updatePushMenu(); showToast('✅ 알림을 켰어요. 새 강의·공지가 올라오면 폰으로 알려 드릴게요');
+  }catch(e){ showToast('⚠️ 알림을 켜지 못했어요. 잠시 후 다시 해 주세요.'); }
+}
+async function disablePush(){
+  let tk=''; try{ tk=localStorage.getItem('gf_push_tk_'+userName)||''; }catch(e){}
+  try{ if(_fcmP){ const m=await _fcmP; await m.deleteToken(); } }catch(e){}
+  if(tk) pushPost({ type:'push_unsub', tok:authTok, token:tk });
+  try{ ['gf_push_','gf_push_tk_','gf_push_at_'].forEach(k=>localStorage.removeItem(k+userName)); localStorage.setItem('gf_push_ask_'+userName,String(Date.now())); }catch(e){}
+  updatePushMenu(); showToast('🔕 폰 알림을 껐어요. 메뉴에서 다시 켤 수 있어요');
+}
+// 기기 알림 주소는 가끔 바뀜 → 알림이 켜진 기기는 일주일에 한 번 조용히 새로 알려 줌
+async function refreshPush(){
+  if(!pushSupported()||!pushOn()||!canPushHere()) return;
+  let at=0; try{ at=Number(localStorage.getItem('gf_push_at_'+userName)||0); }catch(e){}
+  if(Date.now()-at < 7*864e5) return;
+  try{ const t=await fcmToken(); if(t){ await pushPost({ type:'push_sub', tok:authTok, token:t, dev:pushDev() }); localStorage.setItem('gf_push_tk_'+userName,t); localStorage.setItem('gf_push_at_'+userName,String(Date.now())); } }catch(e){}
+}
+function updatePushMenu(){
+  const b=document.getElementById('hdr-push'); if(!b) return;
+  if(!pushSupported()){ b.style.display='none'; return; }
+  b.style.display=''; b.textContent=pushOn()?'🔕 폰 알림 끄기':'🔔 폰 알림 받기';
+}
+
+/* ════════════════════════════
    공지사항
 ════════════════════════════ */
 async function loadNotice(){
   try{
     const r=await gasApi({action:'getNotice'});
+    _noticeAt=(r&&r.text&&r.at)||''; _noticeTxt=(r&&r.text)||'';
     if(r&&r.text){
       document.getElementById('notice-text').textContent=r.text;
       document.getElementById('notice-banner').classList.add('show');
@@ -4348,6 +4501,7 @@ async function loadNotice(){
       layoutNotice(); setTimeout(layoutNotice,400);
     }
   }catch(e){ /* 공지 없으면 조용히 숨김 */ }
+  setTimeout(checkNews,1500);   // 🔔 새 강의·새 공지 안내
 }
 function closeNotice(){
   document.getElementById('notice-banner').classList.remove('show');
@@ -4556,7 +4710,7 @@ function showIosInstallGuide() {
 init();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.11.03-2';
+const APP_VER='2026.12.01-1';
 (function(){
   const PAGE=()=>{ const p=location.pathname; return p.endsWith('/')?p+'index.html':p; };
   let newVer=null, shown=false;
@@ -4587,5 +4741,6 @@ const APP_VER='2026.11.03-2';
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden)check(); });
 })();
 </script>
+<div id="news-pop" role="dialog" aria-live="polite"></div>
 </body>
 </html>
