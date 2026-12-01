@@ -4380,11 +4380,11 @@ function checkNews(){
   _newsDone=true;
   openFromLink();
   const seen=getSeen();
-  if(!seen){ markSeen(); setTimeout(maybeAskPush,15000); return; }   // 이 기기에서 처음: 지금 있는 것은 본 것으로
+  if(!seen){ markSeen(); setTimeout(maybeAskPush,2500); return; }   // 이 기기에서 처음: 지금 있는 것은 본 것으로 → 바로 알림 여부 묻기
   const sv=new Set(seen.v||[]);
   const nv=VIDEOS.filter(v=>!sv.has(v.id) && !(((progressMap[v.id]||{}).maxReached||0)>30));
   const nn=_noticeAt && _noticeAt!==seen.n ? _noticeTxt : '';
-  if(!nv.length && !nn){ markSeen(); setTimeout(maybeAskPush,15000); return; }
+  if(!nv.length && !nn){ markSeen(); setTimeout(maybeAskPush,2500); return; }
   showNewsWhenFree(nv,nn,0);
 }
 // 다른 창(편지·영상·글쓰기)이 열려 있으면 닫힌 뒤에 보여 줌
@@ -4417,22 +4417,44 @@ if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('messa
 function pushSupported(){ return !!(FCM_CFG && FCM_VAPID && 'serviceWorker' in navigator && window.isSecureContext); }
 function canPushHere(){ return 'PushManager' in window && 'Notification' in window; }
 function pushOn(){ try{ return localStorage.getItem('gf_push_'+userName)==='1' && 'Notification' in window && Notification.permission==='granted'; }catch(e){ return false; } }
-function pushOfferHtml(){
-  if(!pushSupported() || pushOn()) return '';
-  if('Notification' in window && Notification.permission==='denied') return '';
-  return `<div class="np-push"><span style="flex:1;min-width:150px">📲 다음부터 새 강의·공지를 폰으로 바로 알려 드릴까요?</span><button onclick="enablePush()">알림 받기</button></div>`;
+function pushNo(){ try{ return localStorage.getItem('gf_push_no_'+userName)==='1'; }catch(e){ return false; } }   // '안 받을래요'를 고른 기기 → 다시 묻지 않음
+// 물어봐도 되는지: 알림 기능 있음 · 아직 안 켬 · '안 받을래요' 안 고름 · 폰에서 막지 않음
+function pushAskable(){
+  if(!userName || !pushSupported() || pushOn() || pushNo() || !canPushHere()) return false;
+  if('Notification' in window && Notification.permission==='denied'){ pushDeclined('blocked'); return false; }   // 폰 설정에서 막아 둔 경우 → 명단에 표시만
+  return true;
 }
+function pushOfferHtml(){
+  if(!pushAskable()) return '';
+  return `<div class="np-push"><span style="flex:1;min-width:150px">📲 새 강의·공지를 폰 알림으로 받으시겠어요?</span><button class="gray" onclick="declinePush()">안 받을래요</button><button onclick="enablePush()">알림 받기</button></div>`;
+}
+// 앱에 들어오면 바로 물어봄. ✕(나중에)는 하루 뒤 다시, '안 받을래요'는 다시 묻지 않음
 function maybeAskPush(){
-  if(!userName || !pushSupported() || pushOn()) return;
-  if(!canPushHere()) return;                                   // 아이폰 Safari(홈 화면 앱이 아님)는 메뉴에서만 안내
-  if('Notification' in window && Notification.permission==='denied') return;
+  if(!pushAskable()) return;                                   // 아이폰 Safari(홈 화면 앱이 아님)는 메뉴에서만 안내
   const k='gf_push_ask_'+userName; let last=0; try{ last=Number(localStorage.getItem(k)||0); }catch(e){}
-  if(Date.now()-last < 14*864e5) return;
-  if(document.getElementById('news-pop').classList.contains('show')) return;
+  if(Date.now()-last < 864e5) return;
+  const b=document.getElementById('news-pop');
+  if(b&&b.classList.contains('show')) return;
+  const t=document.getElementById('toast');
+  const busy=['lt-pop','player-overlay','fb-modal','card-modal'].some(id=>{ const e=document.getElementById(id); return e&&e.classList.contains('show'); }) || !!(t&&t.classList.contains('show')&&t.querySelector('button'));
+  if(busy){ setTimeout(maybeAskPush,3000); return; }          // 다른 창이 닫힌 뒤에
   try{ localStorage.setItem(k,String(Date.now())); }catch(e){}
-  newsShow(`<div class="np-head">🔔 알림 받기<button class="np-x" onclick="closeNews()" aria-label="닫기">✕</button></div>
-    <div class="np-guide">새 강의나 공지가 올라오면 폰으로 바로 알려 드릴까요? (언제든 내 메뉴에서 끌 수 있어요)</div>
-    <div class="np-push" style="border:none;padding-top:4px"><span style="flex:1"></span><button class="gray" onclick="closeNews()">나중에</button><button onclick="enablePush()">알림 받기</button></div>`);
+  newsShow(`<div class="np-head">🔔 폰 알림을 받으시겠어요?<button class="np-x" onclick="closeNews()" aria-label="나중에">✕</button></div>
+    <div class="np-guide">새 강의나 공지가 올라오면 폰으로 바로 알려 드려요. (나중에 내 메뉴에서 켜고 끌 수 있어요)</div>
+    <div class="np-push" style="border:none;padding-top:4px"><span style="flex:1"></span><button class="gray" onclick="declinePush()">안 받을래요</button><button onclick="enablePush()">알림 받기</button></div>`);
+}
+// '안 받을래요' → 이 기기에서는 다시 묻지 않음 (내 메뉴 ▸ 🔔 폰 알림 받기로 언제든 켤 수 있음)
+function declinePush(){
+  try{ localStorage.setItem('gf_push_no_'+userName,'1'); }catch(e){}
+  pushDeclined('no');
+  const b=document.getElementById('news-pop'); if(b&&b.classList.contains('show')) closeNews();
+  showToast('알겠어요. 다시 묻지 않을게요. 필요하면 내 메뉴 ▸ 🔔 폰 알림 받기로 켤 수 있어요');
+}
+function pushDeclined(why){
+  const k='gf_push_nos_'+userName; let v=''; try{ v=localStorage.getItem(k)||''; }catch(e){}
+  if(v===why) return;                                           // 같은 내용은 한 번만 서버에 알림
+  try{ localStorage.setItem(k,why); }catch(e){}
+  if(authTok) pushPost({ type:'push_decline', tok:authTok, why });
 }
 function showPushGuide(){
   newsShow(`<div class="np-head">📲 아이폰에서 알림 받기<button class="np-x" onclick="closeNews()" aria-label="닫기">✕</button></div>
@@ -4458,11 +4480,12 @@ async function enablePush(){
   if(!canPushHere()){ if(isIOS) showPushGuide(); else showToast('이 브라우저는 폰 알림을 받을 수 없어요. 크롬이나 삼성 인터넷에서 열어 주세요.'); return; }
   try{
     const perm=await Notification.requestPermission();
+    if(perm==='denied'){ try{ localStorage.setItem('gf_push_no_'+userName,'1'); }catch(e){} pushDeclined('blocked'); const b=document.getElementById('news-pop'); if(b&&b.classList.contains('show')) closeNews(); }
     if(perm!=='granted'){ showToast(perm==='denied'?'알림이 막혀 있어요. 폰 설정 ▸ 알림에서 갓플릭스를 허용해 주세요.':'알림 \'허용\'을 누르면 받을 수 있어요'); return; }
     showToast('🔔 알림을 켜는 중…');
     const token=await fcmToken(); if(!token) throw new Error('no token');
     await pushPost({ type:'push_sub', tok:authTok, token, dev:pushDev() });
-    try{ localStorage.setItem('gf_push_'+userName,'1'); localStorage.setItem('gf_push_tk_'+userName,token); localStorage.setItem('gf_push_at_'+userName,String(Date.now())); }catch(e){}
+    try{ localStorage.removeItem('gf_push_no_'+userName); localStorage.removeItem('gf_push_nos_'+userName); localStorage.setItem('gf_push_'+userName,'1'); localStorage.setItem('gf_push_tk_'+userName,token); localStorage.setItem('gf_push_at_'+userName,String(Date.now())); }catch(e){}
     const b=document.getElementById('news-pop'); if(b&&b.classList.contains('show')) closeNews();
     updatePushMenu(); showToast('✅ 알림을 켰어요. 새 강의·공지가 올라오면 폰으로 알려 드릴게요');
   }catch(e){ showToast('⚠️ 알림을 켜지 못했어요. 잠시 후 다시 해 주세요.'); }
@@ -4471,7 +4494,8 @@ async function disablePush(){
   let tk=''; try{ tk=localStorage.getItem('gf_push_tk_'+userName)||''; }catch(e){}
   try{ if(_fcmP){ const m=await _fcmP; await m.deleteToken(); } }catch(e){}
   if(tk) pushPost({ type:'push_unsub', tok:authTok, token:tk });
-  try{ ['gf_push_','gf_push_tk_','gf_push_at_'].forEach(k=>localStorage.removeItem(k+userName)); localStorage.setItem('gf_push_ask_'+userName,String(Date.now())); }catch(e){}
+  try{ ['gf_push_','gf_push_tk_','gf_push_at_'].forEach(k=>localStorage.removeItem(k+userName)); localStorage.setItem('gf_push_no_'+userName,'1'); localStorage.setItem('gf_push_nos_'+userName,'off'); }catch(e){}
+  if(!tk) pushDeclined('no');
   updatePushMenu(); showToast('🔕 폰 알림을 껐어요. 메뉴에서 다시 켤 수 있어요');
 }
 // 기기 알림 주소는 가끔 바뀜 → 알림이 켜진 기기는 일주일에 한 번 조용히 새로 알려 줌
@@ -4710,7 +4734,7 @@ function showIosInstallGuide() {
 init();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.01-1';
+const APP_VER='2026.12.01-2';
 (function(){
   const PAGE=()=>{ const p=location.pathname; return p.endsWith('/')?p+'index.html':p; };
   let newVer=null, shown=false;
