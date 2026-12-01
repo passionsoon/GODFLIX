@@ -54,3 +54,35 @@ self.addEventListener('fetch', e => {
     return res || fetch(req);
   })());
 });
+
+// 🔔 폰 알림: 새 강의·새 공지가 올라오면 서버(구글 스크립트 → Firebase)가 보내는 알림을 화면에 띄움
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { try { d = { data: { body: e.data.text() } }; } catch (__) {} }
+  const x = Object.assign({}, d.notification || {}, d.data || {});
+  const title = x.title || '갓플릭스';
+  e.waitUntil(self.registration.showNotification(title, {
+    body: x.body || '',
+    icon: 'icon-192.png',
+    badge: 'icon-192.png',
+    tag: x.tag || 'gf',
+    renotify: true,
+    data: { url: x.url || './' }
+  }));
+});
+// 알림을 누르면 갓플릭스를 열고 그 강의로 바로 이동
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of cs) {
+      if (c.url.startsWith(self.registration.scope)) {
+        try { await c.focus(); } catch (_) {}
+        try { c.postMessage({ gfOpen: url }); } catch (_) {}
+        return;
+      }
+    }
+    return self.clients.openWindow(url);
+  })());
+});
