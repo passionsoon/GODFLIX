@@ -200,6 +200,17 @@ table.rg-t tr.zero td{color:var(--g3);}
 .grade-sel{font-family:var(--font);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:var(--white);padding:6px 6px;font-size:12.5px;}
 .push-chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--g2);cursor:pointer;user-select:none;}
 .push-chk input{width:16px;height:16px;accent-color:var(--red);}
+/* 🔔 폰 알림 명단 */
+.pl-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px;}
+.pl-tab{font-family:var(--font);font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--g2);cursor:pointer;}
+.pl-tab.on{background:rgba(255,255,255,.14);color:var(--white);border-color:rgba(255,255,255,.3);}
+.pl-tab .c{margin-left:4px;}
+.pl-tab.s-on .c{color:#46d369;} .pl-tab.s-no .c{color:#ff8a8a;} .pl-tab.s-none .c{color:#f5c518;}
+.pl-grp{font-size:12px;color:var(--g3);font-weight:700;margin:8px 0 4px;}
+.pl-names{display:flex;flex-wrap:wrap;gap:6px;}
+.pl-name{font-size:13px;padding:5px 10px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:var(--white);line-height:1.3;}
+.pl-name small{display:block;font-size:11px;color:var(--g3);margin-top:1px;}
+.pl-empty{font-size:13px;color:var(--g3);padding:6px 0;}
 .mx-grp td{background:#232323 !important;cursor:pointer;user-select:none;font-size:14px;font-weight:800;color:#fff;padding:10px 12px !important;text-align:left !important;border-top:2px solid rgba(255,255,255,.12);}
 .mx-grp.staff td{color:var(--g2);font-size:13px;}
 .mx-grp td small{font-weight:600;color:var(--g3);font-size:12px;margin-left:6px;}
@@ -1197,7 +1208,8 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
         <span style="flex:1"></span>
         <button class="adm-btn" onclick="loadPushInfo(true)">🔄</button>
       </div>
-      <div style="font-size:12px;color:var(--g3);margin:4px 0 10px;">새 강의·공지를 등록할 때 '📲 수강생에게 알림'에 체크하면, 알림을 켠 수강생 폰에 알림이 가요. 수강생은 앱의 내 메뉴 ▸ 🔔 폰 알림 받기로 켜요. (아이폰은 홈 화면에 추가한 갓플릭스에서만)</div>
+      <div style="font-size:12px;color:var(--g3);margin:4px 0 10px;">새 강의·공지를 등록할 때 '📲 수강생에게 알림'에 체크하면, 알림을 켠 수강생 폰에 알림이 가요. 수강생은 앱에 처음 들어올 때 알림을 받을지 묻는 창이 뜨고, 나중에 내 메뉴 ▸ 🔔 폰 알림 받기로도 켤 수 있어요. (아이폰은 홈 화면에 추가한 갓플릭스에서만)</div>
+      <div id="push-list" style="display:none;margin-bottom:12px"></div>
       <div id="push-send-box" style="display:none">
         <div class="form-row cols2" style="margin-bottom:8px">
           <div class="field"><label>제목</label><input type="text" id="push-title" maxlength="60" placeholder="예: 오늘 저녁 7시 모임 안내"></div>
@@ -3521,6 +3533,25 @@ function renderPushInfo(){
   if (sum) sum.textContent = r.configured ? `· 켜진 분 ${r.people}명 (기기 ${r.devices}대)` : '· 아직 설정 전이에요';
   const box = document.getElementById('push-send-box'); if (box) box.style.display = r.configured ? '' : 'none';
   document.querySelectorAll('.push-only').forEach(e => { e.style.display = r.configured ? '' : 'none'; });
+  renderPushList();
+}
+// 켬 / 안 받기 / 아직 명단 (구분별로 묶어서)
+let _plTab = 'none';
+function renderPushList(){
+  const box = document.getElementById('push-list'), r = _push;
+  if (!box) return;
+  if (!r || !r.configured || !Array.isArray(r.list)) { box.style.display = 'none'; return; }
+  const L = r.list, cnt = s => L.filter(x => x.s === s).length;
+  const tabs = [['on','🔔 켠 분'],['no','🙅 안 받기'],['none','⏳ 아직 선택 안 함']];
+  const pick = L.filter(x => x.s === _plTab);
+  const groups = ['수강생','인섬교','관리자'].map(g => [g, pick.filter(x => x.g === g)]).filter(x => x[1].length);
+  const sub = x => x.s === 'on' ? (x.d || '') + (x.at ? ' · ' + x.at.slice(5).replace('-', '/') : '')
+                : x.s === 'no' ? (x.d || '안 받기') + (x.at ? ' · ' + x.at.slice(5).replace('-', '/') : '') : '';
+  box.style.display = '';
+  box.innerHTML = '<div class="pl-tabs">' + tabs.map(([k, t]) => `<button class="pl-tab s-${k}${_plTab === k ? ' on' : ''}" onclick="_plTab='${k}';renderPushList()">${t}<span class="c">${cnt(k)}</span></button>`).join('') + '</div>'
+    + (groups.length ? groups.map(([g, a]) => `<div class="pl-grp">${g} ${a.length}명</div><div class="pl-names">`
+        + a.map(x => { const d = sub(x); return `<span class="pl-name">${escHtml(x.n)}${d ? `<small>${escHtml(d)}</small>` : ''}</span>`; }).join('') + '</div>').join('')
+      : `<div class="pl-empty">${_plTab === 'on' ? '아직 알림을 켠 분이 없어요.' : _plTab === 'no' ? "'안 받을래요'를 고른 분이 없어요." : '모두 선택을 마쳤어요 👍'}</div>`);
 }
 async function sendPushNow(){
   const title = document.getElementById('push-title').value.trim(), body = document.getElementById('push-body').value.trim(), msg = document.getElementById('push-msg'), btn = document.getElementById('push-send-btn');
@@ -3880,7 +3911,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')closePopup();});
 })();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.01-1';
+const APP_VER='2026.12.01-2';
 (function(){
   const PAGE=()=>location.pathname;
   let newVer=null, shown=false;
