@@ -66,6 +66,20 @@ input,textarea,select{font-family:var(--font);outline:none;}
 .adm-logo span{color:var(--white);font-size:22px;}
 .adm-badge{font-size:10px;font-weight:700;letter-spacing:2px;color:var(--g3);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:4px;padding:3px 8px;margin-left:10px;}
 .adm-actions{display:flex;align-items:center;gap:8px;}
+.gk-box{display:inline-flex;align-items:center;gap:8px;margin-left:12px;}
+.gk-sel{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:var(--white);border-radius:6px;padding:6px 10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;max-width:200px;}
+.gk-sel option{background:var(--surface2);}
+.gk-one{font-size:13px;font-weight:700;color:var(--g1);}
+.gk-who{font-size:12px;color:var(--g3);}
+.coh-st{font-size:11px;font-weight:700;color:#7fe0a0;background:rgba(127,224,160,.1);border:1px solid rgba(127,224,160,.25);border-radius:4px;padding:1px 6px;margin-left:4px;}
+.coh-st.end{color:var(--g3);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12);}
+table.cmp-t{width:100%;border-collapse:collapse;font-size:13px;}
+table.cmp-t th,table.cmp-t td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.06);text-align:left;white-space:nowrap;}
+table.cmp-t tr.cur td{background:rgba(229,9,20,.06);}
+.cmp-bar{display:inline-block;width:60px;height:6px;background:rgba(255,255,255,.08);border-radius:3px;margin-right:6px;vertical-align:middle;overflow:hidden;}
+.cmp-bar i{display:block;height:100%;background:var(--red);}
+@media(max-width:700px){.gk-box{margin-left:8px}.gk-sel{max-width:130px;font-size:12px;padding:5px 6px}.gk-who{display:none}}
+
 .adm-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:var(--g1);border-radius:6px;padding:7px 14px;font-size:12px;font-weight:600;font-family:var(--font);transition:color .15s,background .15s,border-color .15s,transform .15s;white-space:nowrap;}
 .adm-btn:hover{background:rgba(255,255,255,.14);color:var(--white);}
 .adm-btn.danger{border-color:rgba(229,9,20,.3);color:#ff6b6b;}
@@ -702,10 +716,12 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
   <div class="login-box">
     <div class="login-logo">GODFLIX</div>
     <span class="login-sub">Admin Dashboard</span>
+    <input type="text" class="gf-input" id="id-in" placeholder="아이디 (신학부장님은 비워 두세요)" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"
+      onkeydown="if(event.key==='Enter')document.getElementById('pw-in').focus()">
     <input type="password" class="gf-input" id="pw-in" placeholder="관리자 비밀번호"
       autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
     <button class="btn-login" onclick="doLogin()">입장하기</button>
-    <p class="login-err" id="login-err">❌ 비밀번호가 맞지 않습니다.</p>
+    <p class="login-err" id="login-err">❌ 아이디 또는 비밀번호가 맞지 않습니다.</p>
   </div>
 </div>
 
@@ -715,6 +731,7 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
     <div style="display:flex;align-items:center;">
       <div class="adm-logo">G<span>ODFLIX</span></div>
       <span class="adm-badge">Admin</span>
+      <span id="gk-box" class="gk-box"></span>
     </div>
     <div class="adm-actions">
       <button class="adm-btn" onclick="smartRefresh()">↻ 새로고침</button>
@@ -731,6 +748,7 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
     <button class="adm-tab" id="mt-feedback"  onclick="switchTab('feedback')"><span class="tab-icon">✍️</span><span class="tab-text">소통</span><span class="fb-dot" id="fb-unread" style="display:none"></span></button>
     <button class="adm-tab" id="mt-notice"    onclick="switchTab('notice')"><span class="tab-icon">📢</span><span class="tab-text">공지</span></button>
     <button class="adm-tab" id="mt-settings"  onclick="switchTab('settings')"><span class="tab-icon">⚙️</span><span class="tab-text">설정</span><span class="fb-dot" id="ce-dot" style="display:none" title="최근 24시간 화면 오류"></span></button>
+    <button class="adm-tab" id="mt-cohorts" style="display:none" onclick="switchTab('cohorts')"><span class="tab-icon">🏫</span><span class="tab-text">기수</span></button>
   </nav>
   <div class="adm-subtabs" id="adm-subtabs" role="tablist" aria-label="분석 종류">
     <button class="adm-subtab" id="mt-matrix"  onclick="switchTab('matrix')">📋 출석 현황</button>
@@ -955,6 +973,7 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
           <button class="btn-primary" onclick="addStudent()">👤 등록</button>
+          <button class="btn-secondary" onclick="pickAccount()" title="다른 기수에 이미 있는 분(인섬교 등)을 이 기수에도 넣어요">👥 다른 기수 분 불러오기</button>
           <div class="msg" id="stu-msg"></div>
         </div>
       </div>
@@ -996,6 +1015,10 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
         <button class="adm-btn" onclick="loadStudentList()">↻ 새로고침</button>
       </div>
       <div id="stu-list-admin"><div class="spinner"></div></div>
+      <div class="panel" style="margin-top:12px">
+        <div class="panel-title">🔀 기수 이동 기록 <span style="font-size:12px;color:var(--g3);font-weight:400">옮긴 분의 이 기수 기록은 그대로 남아요 (분석 › 수강생별에서 이름으로 볼 수 있어요)</span></div>
+        <div id="move-list"><p class="empty" style="font-size:13px;padding:8px 0;text-align:left">불러오는 중…</p></div>
+      </div>
     </div>
     <div id="st-view-detail" style="display:none;">
       <div class="field" style="margin-bottom:20px;max-width:300px;">
@@ -1147,6 +1170,7 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <button class="btn-primary" onclick="saveNotice()">📢 등록</button>
         <label class="push-chk push-only" style="display:none" title="알림을 켠 수강생 폰에 '새 공지' 알림을 보내요"><input type="checkbox" id="notice-push" checked> 📲 수강생에게 알림</label>
+        <label class="push-chk" id="notice-all-wrap" style="display:none" title="진행 중인 모든 기수 수강생에게 같은 공지가 올라가요"><input type="checkbox" id="notice-all"> 🏫 진행 중인 모든 기수에</label>
         <button class="btn-danger" onclick="deleteNotice()" style="padding:12px 18px;">삭제</button>
         <div class="msg" id="notice-msg"></div>
       </div>
@@ -1154,6 +1178,30 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
     <div class="panel">
       <div class="panel-title">👀 현재 활성 공지 미리보기</div>
       <div id="notice-preview" style="padding:12px 16px;background:linear-gradient(90deg,rgba(229,9,20,.12),rgba(229,9,20,.06));border:1px solid rgba(229,9,20,.2);border-radius:8px;font-size:14px;color:var(--g1);">불러오는 중…</div>
+    </div>
+  </div>
+
+  <!-- ═══ 🏫 기수 (전체 관리자) ═══ -->
+  <div class="tab-section" id="ts-cohorts">
+    <div class="sec-title">🏫 <em>기수</em> 관리</div>
+    <div class="panel">
+      <div class="panel-title">📊 기수 비교 <span style="font-size:12px;color:var(--g3);font-weight:400">수강생만 셈 (인섬교·관리자 제외) · 최근 7일</span></div>
+      <label style="font-size:12px;color:var(--g2);display:inline-flex;gap:6px;align-items:center;margin-bottom:8px;cursor:pointer"><input type="checkbox" id="cmp-all" onchange="loadCompare()"> 끝난 기수도 보기</label>
+      <div id="cmp-box" style="overflow-x:auto"><div class="spinner"></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">🏫 기수 목록</div>
+      <div id="coh-list"><div class="spinner"></div></div>
+      <div class="form-row cols2" style="margin-top:14px;align-items:end">
+        <div class="field"><label>새 기수 이름</label><input type="text" id="coh-new" placeholder="예: 논산 167기" onkeydown="if(event.key==='Enter')cohortCreate()"></div>
+        <div style="display:flex;gap:10px;align-items:center;padding-bottom:2px"><button class="btn-primary" onclick="cohortCreate()">➕ 기수 만들기</button><div class="msg" id="coh-msg"></div></div>
+      </div>
+      <div style="font-size:12px;color:var(--g3);line-height:1.7;margin-top:6px">새 기수는 강의·수강생·공지·편지가 모두 따로예요. 만든 뒤 위쪽 기수 고르기에서 그 기수로 바꿔서 강의와 수강생을 등록하세요.<br>끝난 기수는 '끝남'으로 바꾸면 비교·모든 기수 공지에서 빠져요 (수강생은 계속 들어가서 다시 볼 수 있어요).</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">👤 관리자 계정 <span style="font-size:12px;color:var(--g3);font-weight:400">신학부장님은 아이디 없이 기존 비밀번호로 들어와요</span></div>
+      <div id="stf-list"><div class="spinner"></div></div>
+      <div style="margin-top:12px"><button class="btn-secondary" onclick="staffForm()">➕ 관리자 추가</button></div>
     </div>
   </div>
 
@@ -1305,9 +1353,258 @@ let   ADMIN_PW   = ''; // 로그인 후 서버가 발급한 관리자 토큰 (12
 let allVideos = [], vdData = null, thumbDataUrl = '', _popupData = {};
 const ADMIN_SESSION_KEY = 'gf_admin_session'; // 탭 열린 동안만 유지
 
+/* ════════════════════════════════════════════
+   🏫 기수 — 관리자는 고른 기수의 강의·수강생·공지만 다룸
+   · 신학부장·전체 관리자: 모든 기수 + '기수' 탭 (기수 만들기·비교·관리자 계정)
+   · 기수 담당자: 맡은 기수만
+════════════════════════════════════════════ */
+let ME = null, GK = '';
+let _stuByName = {}, _pickedAcc = false;
+function setMe(me) {
+  ME = me || null;
+  try { sessionStorage.setItem('gf_adm_me', JSON.stringify(ME)); } catch(e) {}
+  const list = (ME && ME.cohorts) || [];
+  let want = ''; try { want = localStorage.getItem('gf_adm_gk') || ''; } catch(e) {}
+  const live = list.filter(c => c.state !== '종료');
+  // 지금 보던 기수 → 마지막으로 고른 기수 → 가장 최근 진행 기수
+  GK = (list.find(c => c.id === GK) || list.find(c => c.id === want) || live[live.length - 1] || list[list.length - 1] || {}).id || '';
+  ACACHE = 'gf_adm_cache_v1' + (GK && GK !== 'k1' ? '_' + GK : '');
+  renderGkBox();
+  const isAll = !!(ME && ME.all);
+  const t = document.getElementById('mt-cohorts'); if (t) t.style.display = isAll ? '' : 'none';
+  const na = document.getElementById('notice-all-wrap'); if (na) na.style.display = isAll && list.filter(c => c.state !== '종료').length > 1 ? '' : 'none';
+  const cur = list.find(c => c.id === GK);
+  document.title = (cur ? cur.name + ' · ' : '') + '갓플릭스 관리자';
+}
+async function refreshMe() {
+  try {
+    const r = await api({ action: 'g_me', pw: ADMIN_PW });
+    if (r && r.me) {
+      const before = GK; setMe(r.me);
+      if (!GK) { showToast('🏫 맡은 기수가 없어요.'); doLogout(); return false; }
+      if (before && before !== GK) location.reload();
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+function renderGkBox() {
+  const box = document.getElementById('gk-box'); if (!box) return;
+  const list = (ME && ME.cohorts) || [];
+  if (!list.length) { box.innerHTML = ''; return; }
+  const who = ME.all ? '' : `<span class="gk-who">${escHtml(ME.name || '')}</span>`;
+  if (list.length === 1) { box.innerHTML = `<span class="gk-one">🏫 ${escHtml(list[0].name)}</span>${who}`; return; }
+  box.innerHTML = `<select id="gk-sel" class="gk-sel" onchange="switchCohortAdm(this.value)" title="다룰 기수 고르기">${list.slice().reverse().map(c =>
+    `<option value="${escHtml(c.id)}" ${c.id === GK ? 'selected' : ''}>🏫 ${escHtml(c.name)}${c.state === '종료' ? ' (끝남)' : ''}</option>`).join('')}</select>${who}`;
+}
+function switchCohortAdm(id) {
+  if (!id || id === GK) return;
+  try { localStorage.setItem('gf_adm_gk', id); } catch(e) {}
+  showToast('🏫 기수를 바꾸는 중…');
+  location.reload();
+}
+function moveTargets() { return ((ME && ME.cohorts) || []).filter(c => c.id !== GK); }
+function curCohortName() { const c = ((ME && ME.cohorts) || []).find(x => x.id === GK); return c ? c.name : ''; }
+function openForm(title, html) {
+  document.getElementById('popup-title').textContent = title;
+  document.getElementById('popup-body').innerHTML = `<div style="padding:16px 18px">${html}</div>`;
+  document.getElementById('popup-overlay').classList.add('show');
+}
+const fieldHtml = (label, inner) => `<div class="field" style="margin-bottom:12px"><label>${label}</label>${inner}</div>`;
+
+/* ✏️ 수강생 정보 고치기 (이름·아이디는 그 분이 있는 모든 기수에 함께 바뀜) */
+function editStudent(name) {
+  const u = _stuByName[name] || { name, id: '', memo: '' };
+  openForm('✏️ ' + name + ' 님 정보 고치기',
+    fieldHtml('이름', `<input type="text" id="es-name" value="${escHtml(u.name)}">`) +
+    fieldHtml('아이디', `<input type="text" id="es-id" value="${escHtml(u.id || '')}" autocapitalize="off" autocorrect="off">`) +
+    fieldHtml('메모', `<input type="text" id="es-memo" value="${escHtml(u.memo || '')}" placeholder="반 이름 등">`) +
+    `<div style="font-size:12px;color:var(--g3);line-height:1.6;margin-bottom:12px">이름을 바꾸면 지금까지의 시청 기록·책갈피·편지도 새 이름으로 옮겨요.${u.others && u.others.length ? '<br>🏫 ' + escHtml(u.others.join(', ')) + '에도 같이 바뀌어요.' : ''}<br>아이디를 바꾸면 수강생은 새 아이디로 다시 로그인해야 해요.</div>
+    <div style="display:flex;gap:10px;align-items:center"><button class="btn-primary" id="es-go">저장</button><div class="msg" id="es-msg"></div></div>`);
+  document.getElementById('es-go').onclick = async () => {
+    const msg = document.getElementById('es-msg'), btn = document.getElementById('es-go');
+    const newName = document.getElementById('es-name').value.trim(), newId = document.getElementById('es-id').value.trim(), memo = document.getElementById('es-memo').value.trim();
+    if (!newName || !newId) { showMsg(msg, '이름과 아이디를 적어 주세요.', 'err'); return; }
+    btn.disabled = true; showMsg(msg, '⏳ 저장 중…', 'ok');
+    try {
+      const r = await api({ action: 'update_student', pw: ADMIN_PW, name, newName: newName !== name ? newName : '', newId: newId !== String(u.id || '') ? newId : '', memo });
+      if (r && r.success) { closePopup(); showToast('✅ 저장했어요' + (r.renamed ? ' — 기록도 새 이름으로 옮겼어요' : '')); loadStudentList(); loadRosterCheck(true); afterRosterChange(); }
+      else showMsg(msg, '❌ ' + ((r && r.error) || '저장하지 못했어요'), 'err');
+    } catch(e) { showMsg(msg, '❌ 서버 연결 실패', 'err'); }
+    finally { btn.disabled = false; }
+  };
+}
+
+/* 🔀 기수 이동 (유급 등) */
+function moveStudentForm(name) {
+  const ts = moveTargets();
+  if (!ts.length) { showToast('옮길 수 있는 다른 기수가 없어요.'); return; }
+  openForm('🔀 ' + name + ' 님 기수 이동',
+    `<div style="font-size:13px;color:var(--g2);margin-bottom:12px">${escHtml(curCohortName())} → </div>` +
+    fieldHtml('옮길 기수', `<select id="mv-to">${ts.slice().reverse().map(c => `<option value="${escHtml(c.id)}">${escHtml(c.name)}${c.state === '종료' ? ' (끝남)' : ''}</option>`).join('')}</select>`) +
+    `<div style="font-size:12px;color:var(--g3);line-height:1.6;margin-bottom:12px">· ${escHtml(curCohortName())} 명단에서 빠지고, 새 기수 명단에 같은 구분(수강생·인섬교)으로 들어가요.<br>· ${escHtml(curCohortName())}에서 본 기록은 그대로 남고, 새 기수에서는 처음부터 시작해요.<br>· 수강생은 다시 로그인하지 않아도 다음에 열면 새 기수로 들어가요.</div>
+    <div style="display:flex;gap:10px;align-items:center"><button class="btn-primary" id="mv-go">옮기기</button><div class="msg" id="mv-msg"></div></div>`);
+  document.getElementById('mv-go').onclick = async () => {
+    const to = document.getElementById('mv-to').value, msg = document.getElementById('mv-msg'), btn = document.getElementById('mv-go');
+    btn.disabled = true; showMsg(msg, '⏳ 옮기는 중…', 'ok');
+    try {
+      const r = await api({ action: 'move_student', pw: ADMIN_PW, name, to });
+      if (r && r.success) { closePopup(); showToast(`✅ ${name} 님을 ${r.to}(으)로 옮겼어요`); loadStudentList(); loadRosterCheck(true); afterRosterChange(); }
+      else showMsg(msg, '❌ ' + ((r && r.error) || '옮기지 못했어요'), 'err');
+    } catch(e) { showMsg(msg, '❌ 서버 연결 실패', 'err'); }
+    finally { btn.disabled = false; }
+  };
+}
+async function loadMoveList() {
+  const box = document.getElementById('move-list'); if (!box) return;
+  try {
+    const r = await api({ action: 'move_list', pw: ADMIN_PW });
+    const it = (r && r.items) || [];
+    box.innerHTML = it.length ? it.slice(0, 100).map(x => `<div style="font-size:13px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);display:flex;gap:10px;flex-wrap:wrap">
+      <span style="color:var(--g3);min-width:110px">${escHtml(x.at)}</span><b>${escHtml(x.name)}</b>
+      <span style="color:${x.dir === 'in' ? '#7fe0a0' : '#ffb86b'}">${x.dir === 'in' ? '⬅ ' + escHtml(x.fromName) + '에서 들어옴' : '➡ ' + escHtml(x.toName) + '(으)로 옮김'}</span>
+      ${x.dir === 'out' ? `<button class="btn-icon" style="padding:2px 8px" onclick="openStudentDetail('${x.name.replace(/'/g, "\\'")}')">이 기수 기록 보기</button>` : ''}
+      <span style="color:var(--g4)">${x.by ? '· ' + escHtml(x.by) : ''}</span></div>`).join('')
+      : '<p class="empty" style="font-size:13px;padding:8px 0;text-align:left">아직 이동한 분이 없어요.</p>';
+  } catch(e) { box.innerHTML = '<p class="empty" style="font-size:13px;padding:8px 0;text-align:left">⚠️ 불러오지 못했어요</p>'; }
+}
+
+/* 👥 다른 기수에 있는 분을 이 기수에도 (같은 계정 — 비밀번호 그대로) */
+async function pickAccount() {
+  openForm('👥 다른 기수 분 불러오기', '<div class="spinner"></div>');
+  try {
+    const r = await api({ action: 'accounts', pw: ADMIN_PW });
+    const it = (r && r.items) || [];
+    const draw = q => {
+      q = String(q || '').trim();
+      const f = it.filter(a => !q || a.name.indexOf(q) >= 0 || String(a.id).toLowerCase().indexOf(q.toLowerCase()) >= 0).slice(0, 80);
+      document.getElementById('pa-list').innerHTML = f.length ? f.map((a, i) => `<div class="popup-item" style="cursor:pointer" data-i="${it.indexOf(a)}"><div class="popup-avatar">${escHtml(a.name.slice(0, 1))}</div><div><div style="font-size:14px;font-weight:700">${escHtml(a.name)}</div><div style="font-size:12px;color:var(--g3)">ID: ${escHtml(a.id)}${a.cohorts.length ? ' · ' + escHtml(a.cohorts.join(', ')) : ' · 지금 들어간 기수 없음'}</div></div></div>`).join('')
+        : '<p style="text-align:center;color:var(--g3);padding:1.5rem;font-size:13px">찾는 분이 없어요</p>';
+      document.querySelectorAll('#pa-list [data-i]').forEach(el => el.onclick = () => {
+        const a = it[Number(el.dataset.i)];
+        document.getElementById('stu-name').value = a.name; document.getElementById('stu-id').value = a.id;
+        const pw = document.getElementById('stu-pw'); pw.value = ''; pw.placeholder = '(비워 두면 원래 비밀번호 그대로)';
+        _pickedAcc = true; closePopup();
+        showMsg(document.getElementById('stu-msg'), `👥 ${a.name} 님 — 구분을 고르고 [등록]을 누르세요`, 'ok');
+      });
+    };
+    document.getElementById('popup-body').innerHTML = `<div style="padding:14px 18px 4px"><input type="text" id="pa-q" class="gf-input" style="margin-bottom:8px;padding:10px 14px;font-size:14px" placeholder="이름이나 아이디로 찾기"></div><div id="pa-list"></div>`;
+    document.getElementById('pa-q').oninput = e => draw(e.target.value);
+    draw('');
+  } catch(e) { document.getElementById('popup-body').innerHTML = '<p style="padding:2rem;text-align:center;color:var(--g3)">⚠️ 불러오지 못했어요</p>'; }
+}
+
+/* 🏫 기수 탭 (전체 관리자) */
+function loadCohortsTab() { loadCompare(); loadCohortList(); loadStaffList(); }
+async function loadCompare() {
+  const box = document.getElementById('cmp-box'); if (!box) return;
+  const all = document.getElementById('cmp-all') && document.getElementById('cmp-all').checked;
+  try {
+    const r = await api({ action: 'g_compare', pw: ADMIN_PW, all: all ? 1 : 0 });
+    const it = (r && r.items) || [];
+    if (!it.length) { box.innerHTML = '<p class="empty" style="font-size:13px">기수가 없어요</p>'; return; }
+    const trend = x => x.minPrev7 > 0 ? Math.round((x.min7 - x.minPrev7) / x.minPrev7 * 100) : null;
+    box.innerHTML = `<table class="rg-t cmp-t"><thead><tr><th>기수</th><th>수강생</th><th>강의</th><th title="수강생 × 강의 중 끝까지 본 비율">끝까지 본 비율</th><th>7일 시청자</th><th>7일 시청 시간</th><th>1인 평균</th><th>지난주보다</th><th>마지막 시청</th></tr></thead><tbody>${it.map(x => {
+      const t = trend(x);
+      return `<tr${x.id === GK ? ' class="cur"' : ''}><td><b>${escHtml(x.name)}</b>${x.state === '종료' ? ' <span style="color:var(--g4)">(끝남)</span>' : ''}</td><td>${x.students}명${x.staff ? ` <span style="color:var(--g4)">+${x.staff}</span>` : ''}</td><td>${x.videos}개</td>
+        <td><div class="cmp-bar"><i style="width:${x.donePct}%"></i></div>${x.donePct}%</td><td>${x.viewers7}명 <span style="color:var(--g3)">(${x.viewers7Pct}%)</span></td><td>${Math.round(x.min7)}분</td><td>${x.avg7}분</td>
+        <td style="color:${t == null ? 'var(--g4)' : t >= 0 ? '#7fe0a0' : '#ff8a80'}">${t == null ? '-' : (t >= 0 ? '▲ ' : '▼ ') + Math.abs(t) + '%'}</td><td style="color:var(--g3)">${escHtml((x.last || '').slice(5, 16) || '-')}</td></tr>`; }).join('')}</tbody></table>
+      <div style="font-size:11.5px;color:var(--g4);margin-top:6px">+숫자 = 인섬교·관리자 (비교에서 빠짐)</div>`;
+  } catch(e) { box.innerHTML = '<p class="empty" style="font-size:13px">⚠️ 불러오지 못했어요</p>'; }
+}
+let _cohs = [];
+async function loadCohortList() {
+  const box = document.getElementById('coh-list'); if (!box) return;
+  try {
+    const r = await api({ action: 'g_cohorts', pw: ADMIN_PW });
+    _cohs = (r && r.cohorts) || [];
+    box.innerHTML = _cohs.slice().reverse().map(c => `<div class="stu-row" style="display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface2);border:1px solid rgba(255,255,255,.07);border-radius:8px;margin-bottom:8px;flex-wrap:wrap">
+      <div style="flex:1;min-width:160px"><div style="font-size:15px;font-weight:700">${escHtml(c.name)} ${c.state === '종료' ? '<span class="coh-st end">끝남</span>' : '<span class="coh-st">진행 중</span>'}${c.id === GK ? ' <span style="font-size:11px;color:var(--g3)">· 지금 보는 기수</span>' : ''}</div>
+      <div style="font-size:12px;color:var(--g3)">${c.members}명 · 담당: ${c.staff.length ? escHtml(c.staff.join(', ')) : '신학부장만'} · 만든 날 ${escHtml((c.at || '').slice(0, 10))}</div></div>
+      ${c.id !== GK ? `<button class="btn-icon" onclick="switchCohortAdm('${c.id}')">이 기수로 가기</button>` : ''}
+      <button class="btn-icon" onclick="cohortRename('${c.id}')">✏️ 이름</button>
+      <button class="btn-icon" onclick="cohortState('${c.id}')">${c.state === '종료' ? '▶ 다시 진행' : '🏁 끝남으로'}</button></div>`).join('');
+  } catch(e) { box.innerHTML = '<p class="empty" style="font-size:13px">⚠️ 불러오지 못했어요</p>'; }
+}
+async function cohortSaveReq(params, okText) {
+  try {
+    const r = await api({ action: 'g_cohort_save', pw: ADMIN_PW, ...params });
+    if (r && r.success) { showToast(okText); loadCohortList(); loadCompare(); refreshMe(); return r; }
+    showToast('❌ ' + ((r && r.error) || '저장하지 못했어요'));
+  } catch(e) { showToast('❌ 서버 연결 실패'); }
+  return null;
+}
+async function cohortCreate() {
+  const el = document.getElementById('coh-new'), name = el.value.trim(), msg = document.getElementById('coh-msg');
+  if (!name) { showMsg(msg, '기수 이름을 적어 주세요.', 'err'); return; }
+  const r = await cohortSaveReq({ name }, `✅ ${name}을(를) 만들었어요`);
+  if (r) { el.value = ''; showMsg(msg, '✅ 만들었어요. 위쪽 기수 고르기에서 바꿔 강의·수강생을 등록하세요.', 'ok'); }
+}
+function cohortRename(id) {
+  const c = _cohs.find(x => x.id === id); if (!c) return;
+  openForm('✏️ 기수 이름 바꾸기', fieldHtml('기수 이름', `<input type="text" id="cr-name" value="${escHtml(c.name)}">`) +
+    `<div style="display:flex;gap:10px;align-items:center"><button class="btn-primary" id="cr-go">저장</button></div>`);
+  document.getElementById('cr-go').onclick = async () => { const n = document.getElementById('cr-name').value.trim(); if (!n) return; if (await cohortSaveReq({ id, name: n, state: c.state }, '✅ 이름을 바꿨어요')) closePopup(); };
+}
+function cohortState(id) {
+  const c = _cohs.find(x => x.id === id); if (!c) return;
+  const to = c.state === '종료' ? '진행' : '종료';
+  cohortSaveReq({ id, name: c.name, state: to }, to === '종료' ? `🏁 ${c.name}을(를) 끝남으로 바꿨어요` : `▶ ${c.name}을(를) 다시 진행 중으로 바꿨어요`);
+}
+let _staff = [];
+async function loadStaffList() {
+  const box = document.getElementById('stf-list'); if (!box) return;
+  try {
+    const r = await api({ action: 'g_staff_list', pw: ADMIN_PW });
+    _staff = (r && r.items) || []; if (r && r.cohorts) _cohs = r.cohorts.length > _cohs.length ? r.cohorts : _cohs;
+    box.innerHTML = `<div class="stu-row" style="display:flex;align-items:center;gap:12px;padding:10px 16px;border:1px dashed rgba(255,255,255,.1);border-radius:8px;margin-bottom:8px"><div style="flex:1"><b>신학부장</b> <span class="coh-st">모든 기수</span><div style="font-size:12px;color:var(--g3)">아이디 없이 기존 관리자 비밀번호로 로그인 · 비밀번호는 설정 탭에서 바꿔요</div></div></div>` +
+      (_staff.length ? _staff.map(x => `<div class="stu-row" style="display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--surface2);border:1px solid rgba(255,255,255,.07);border-radius:8px;margin-bottom:8px;flex-wrap:wrap">
+        <div style="flex:1;min-width:160px"><b>${escHtml(x.name)}</b> <span style="color:var(--g3);font-size:12px">ID: ${escHtml(x.id)}</span> ${x.role === '전체' ? '<span class="coh-st">모든 기수</span>' : ''}
+        <div style="font-size:12px;color:var(--g3)">${x.role === '전체' ? '모든 기수 + 기수 관리' : '맡은 기수: ' + escHtml(x.cohortNames.join(', '))} · 만든 날 ${escHtml(x.at)}</div></div>
+        <button class="btn-icon" onclick="staffForm('${x.id.replace(/'/g, "\\'")}')">✏️ 고치기</button>
+        <button class="btn-danger" onclick="staffDelete('${x.id.replace(/'/g, "\\'")}')">삭제</button></div>`).join('')
+      : '<p style="font-size:13px;color:var(--g3);padding:4px 0">아직 따로 만든 관리자 계정이 없어요. 서무님·기수 담당 강사님·전도사님 계정을 만들어 주세요.</p>');
+  } catch(e) { box.innerHTML = '<p class="empty" style="font-size:13px">⚠️ 불러오지 못했어요</p>'; }
+}
+function staffForm(id) {
+  const x = id ? _staff.find(s => s.id === id) : null;
+  const role = x ? x.role : '기수', mine = x ? x.cohorts : (GK ? [GK] : []);
+  openForm(x ? '✏️ 관리자 고치기' : '➕ 관리자 추가',
+    fieldHtml('아이디 (로그인할 때 씀)', `<input type="text" id="sf-id" value="${escHtml(x ? x.id : '')}" ${x ? 'disabled' : ''} autocapitalize="off" autocorrect="off" placeholder="예: seomu">`) +
+    fieldHtml('이름', `<input type="text" id="sf-name" value="${escHtml(x ? x.name : '')}" placeholder="예: 김서무">`) +
+    fieldHtml('권한', `<select id="sf-role"><option value="기수" ${role !== '전체' ? 'selected' : ''}>맡은 기수만</option><option value="전체" ${role === '전체' ? 'selected' : ''}>모든 기수 + 기수 관리 (서무님 등)</option></select>`) +
+    `<div class="field" id="sf-cs-wrap" style="margin-bottom:12px"><label>맡은 기수</label><div style="display:flex;flex-direction:column;gap:6px">${_cohs.slice().reverse().map(c => `<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" class="sf-c" value="${escHtml(c.id)}" ${mine.indexOf(c.id) >= 0 ? 'checked' : ''}> ${escHtml(c.name)}${c.state === '종료' ? ' (끝남)' : ''}</label>`).join('')}</div></div>` +
+    fieldHtml(x ? '새 비밀번호 (바꿀 때만, 6자 이상)' : '처음 비밀번호 (6자 이상)', `<input type="text" id="sf-pw" autocomplete="off" placeholder="${x ? '비워 두면 그대로' : '본인이 로그인한 뒤 설정에서 바꿀 수 있어요'}">`) +
+    `<div style="display:flex;gap:10px;align-items:center"><button class="btn-primary" id="sf-go">저장</button><div class="msg" id="sf-msg"></div></div>`);
+  const sync = () => { document.getElementById('sf-cs-wrap').style.display = document.getElementById('sf-role').value === '전체' ? 'none' : ''; };
+  document.getElementById('sf-role').onchange = sync; sync();
+  document.getElementById('sf-go').onclick = async () => {
+    const msg = document.getElementById('sf-msg'), btn = document.getElementById('sf-go');
+    const p = { action: 'g_staff_save', pw: ADMIN_PW, isNew: x ? 0 : 1, id: document.getElementById('sf-id').value.trim(), name: document.getElementById('sf-name').value.trim(),
+      role: document.getElementById('sf-role').value, cohorts: [...document.querySelectorAll('.sf-c:checked')].map(c => c.value).join(','), newpw: document.getElementById('sf-pw').value.trim() };
+    btn.disabled = true; showMsg(msg, '⏳ 저장 중…', 'ok');
+    try {
+      const r = await api(p);
+      if (r && r.success) { closePopup(); showToast(x ? '✅ 고쳤어요' : `✅ ${p.name} 님 계정을 만들었어요 (아이디: ${p.id})`); loadStaffList(); loadCohortList(); }
+      else showMsg(msg, '❌ ' + ((r && r.error) || '저장하지 못했어요'), 'err');
+    } catch(e) { showMsg(msg, '❌ 서버 연결 실패', 'err'); }
+    finally { btn.disabled = false; }
+  };
+}
+function staffDelete(id) {
+  const x = _staff.find(s => s.id === id); if (!x) return;
+  openForm('🗑 관리자 삭제', `<p style="font-size:14px;line-height:1.6;margin-bottom:14px"><b>${escHtml(x.name)}</b> 님(${escHtml(x.id)}) 계정을 지울까요?<br><span style="color:var(--g3);font-size:12.5px">지우면 바로 로그아웃되고 다시 들어올 수 없어요. 수강생 기록은 그대로예요.</span></p>
+    <div style="display:flex;gap:10px"><button class="btn-primary" id="sd-go" style="background:#b00710">삭제</button><button class="btn-secondary" onclick="closePopup()">취소</button></div>`);
+  document.getElementById('sd-go').onclick = async () => {
+    try { const r = await api({ action: 'g_staff_delete', pw: ADMIN_PW, id }); if (r && r.success) { closePopup(); showToast('🗑 삭제했어요'); loadStaffList(); loadCohortList(); } else showToast('❌ ' + ((r && r.error) || '지우지 못했어요')); }
+    catch(e) { showToast('❌ 서버 연결 실패'); }
+  };
+}
+
 /* ── LOGIN ── */
 async function doLogin() {
   const pw  = document.getElementById('pw-in').value.trim();
+  const aid = (document.getElementById('id-in').value || '').trim();
   const btn = document.querySelector('.btn-login');
   const err = document.getElementById('login-err');
   err.style.display = 'none';
@@ -1315,8 +1612,9 @@ async function doLogin() {
   if (btn) { btn.disabled = true; btn.classList.add('loading'); btn.textContent = '확인 중…'; }
   let ok = false, failMsg = '', tok = '';
   try {
-    const r = await api({ action: 'admin_login', pw });
-    ok = !!(r && r.success && r.token);
+    const r = await api({ action: 'admin_login', id: aid, pw });
+    ok = !!(r && r.success && r.token && r.me);
+    if (ok) { try { localStorage.setItem('gf_adm_id', aid); } catch(e) {} setMe(r.me); }
     tok = ok ? r.token : '';
     try { if (ok) { if (r.isDefault) sessionStorage.setItem('gf_admin_default','1'); else sessionStorage.removeItem('gf_admin_default'); } } catch(e) {}
     if (r && r.locked) failMsg = '🔒 ' + r.error;
@@ -1325,6 +1623,7 @@ async function doLogin() {
   if (ok) {
     ADMIN_PW = tok;
     try { sessionStorage.setItem(ADMIN_SESSION_KEY, tok); } catch(e) {}
+    if (!GK) { showToast('🏫 맡은 기수가 아직 없어요. 신학부장님께 기수를 정해 달라고 해 주세요.'); doLogout(); return; }
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('admin-app').style.display = 'block';
     showDefaultPwBanner();
@@ -1336,7 +1635,7 @@ async function doLogin() {
 }
 document.getElementById('pw-in').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
 function doLogout() {
-  try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch(e) {}
+  try { sessionStorage.removeItem(ADMIN_SESSION_KEY); sessionStorage.removeItem('gf_adm_me'); } catch(e) {}
   acClear();
   document.getElementById('admin-app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
@@ -1349,7 +1648,7 @@ function api(params) {
   return new Promise((resolve, reject) => {
     const cb = '_cb_' + Date.now() + '_' + Math.random().toString(36).slice(2);
     const s  = document.createElement('script');
-    s.src    = SHEET_URL + '?' + new URLSearchParams({ ...params, callback: cb });
+    s.src    = SHEET_URL + '?' + new URLSearchParams({ ...(GK ? { gk: GK } : {}), ...params, callback: cb });
     const t  = setTimeout(() => { cleanup(); reject(new Error('시간 초과')); }, 45000);
     const cleanup = () => { delete window[cb]; s.parentNode && s.parentNode.removeChild(s); };
     window[cb] = d => {
@@ -1363,7 +1662,7 @@ function api(params) {
   });
 }
 function postApi(body) {
-  return fetch(SHEET_URL, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  return fetch(SHEET_URL, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(GK ? { gk: GK, ...body } : body) });
 }
 
 function showDefaultPwBanner(){
@@ -1412,6 +1711,7 @@ function switchTab(t) {
   if (t==='dropoff')  loadDropoff(false);
   if (t==='dashboard') { renderCare(); loadLive(false); }
   if (t==='settings') { initSettings(); loadClientErr(true); loadPushInfo(true); }
+  if (t==='cohorts')  loadCohortsTab();
   if (t==='videos' || t==='notice') loadPushInfo(false);
 }
 
@@ -1706,7 +2006,7 @@ async function bulkRegisterStudents() {
       data: JSON.stringify(_csvParsed)
     });
     if (r && r.success) {
-      showMsg(msg, `✅ ${r.added}명 등록 완료!` + (r.skipped ? ` (${r.skipped}명 건너뜀: ${(r.skippedList || []).join(' · ')})` : ''), r.skipped ? 'warn' : 'ok');
+      showMsg(msg, `✅ ${r.added}명 등록 완료!` + (r.linked ? ` (그중 ${r.linked}명은 다른 기수와 같은 계정으로 연결)` : '') + (r.skipped ? ` (${r.skipped}명 건너뜀: ${(r.skippedList || []).join(' · ')})` : ''), r.skipped ? 'warn' : 'ok');
       loadRosterCheck(true); afterRosterChange();
       _csvParsed = [];
       document.getElementById('csv-preview').style.display = 'none';
@@ -2614,7 +2914,7 @@ function copyFb(fid){
 }
 
 /* ── 빠른 화면: 마지막으로 받은 데이터를 이 컴퓨터에 저장해 두고 먼저 보여준 뒤, 서버 최신 데이터로 바로 바꿔 끼움 ── */
-const ACACHE = 'gf_adm_cache_v1';
+let ACACHE = 'gf_adm_cache_v1';   // 기수마다 따로 (setMe에서 정함)
 function acGet(k){ try { const o = JSON.parse(localStorage.getItem(ACACHE + '_' + k) || 'null'); return o && o.v !== undefined ? o : null; } catch(e) { return null; } }
 function acSet(k, v){
   try {
@@ -3576,13 +3876,15 @@ async function loadStudentList(){
   const row=u=>`
     <div class="stu-row" style="display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface);border:1px solid rgba(255,255,255,.07);border-radius:8px;margin-bottom:8px;">
       <div style="width:38px;height:38px;border-radius:8px;background:var(--red);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;flex-shrink:0">${escHtml((u.name||u).slice(0,1))}</div>
-      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700">${escHtml(u.name||u)}</div><div style="font-size:12px;color:var(--g3)">ID: ${escHtml(u.id||'-')} · PW: ${(u.hasPassword||u.password)?'••••':'-'}</div></div>
+      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700">${escHtml(u.name||u)}</div><div style="font-size:12px;color:var(--g3)">ID: ${escHtml(u.id||'-')} · PW: ${(u.hasPassword||u.password)?'••••':'-'}${u.memo?' · '+escHtml(u.memo):''}${u.others&&u.others.length?` · <span style="color:#7fb7ff">🏫 ${escHtml(u.others.join(', '))}에도 있음</span>`:''}</div></div>
       <select class="grade-sel" data-n="${escHtml(u.name||u)}" data-v="${escHtml(gradeOf3(u.grade))}" onchange="saveGrade(this)" title="구분 바꾸기 (관리자 화면에만 보여요)">${['수강생','인섬교','관리자'].map(gv=>`<option value="${gv}" ${gradeOf3(u.grade)===gv?'selected':''}>${gv==='수강생'?'👥':gv==='인섬교'?'⚡':'👑'} ${gv}</option>`).join('')}</select>
       <input class="mgr-in" list="mgr-dl" placeholder="담당자" value="${escHtml(u.mgr||'')}" data-n="${escHtml(u.name||u)}" data-v="${escHtml(u.mgr||'')}" onchange="saveMgr(this)" title="담당자 (전도사님·섬기는 분)">
+      <button class="btn-icon" onclick="editStudent('${(u.name||u).replace(/'/g,"\\'")}')">✏️ 고치기</button>
+      ${moveTargets().length?`<button class="btn-icon" onclick="moveStudentForm('${(u.name||u).replace(/'/g,"\\'")}')">🔀 이동</button>`:''}
       <button class="btn-icon" onclick="resetPassword('${(u.name||u).replace(/'/g,"\\'")}')">🔑 비번 초기화</button>
       <button class="btn-danger" onclick="deleteStudent('${(u.name||u).replace(/'/g,"\\'")}')">삭제</button>
     </div>`;
-  const byName={}; users.forEach(u=>{ byName[u.name||u]=u; });
+  const byName={}; users.forEach(u=>{ byName[u.name||u]=u; }); _stuByName=byName; loadMoveList();
   c.innerHTML=stuGroups(users.map(u=>u.name||u), n=>gradeOf3((byName[n]||{}).grade)).map(([label,icon,list,staff])=>!list.length?'':
     `<details class="stu-group${staff?' staff':''}" open><summary>${icon} ${label} <span class="cnt">${list.length}명</span><span class="arw">▼</span></summary>${list.map(n=>row(byName[n])).join('')}</details>`).join('');}
   catch(e){c.innerHTML=`<p class="empty" style="color:var(--red)">로드 실패: ${e.message}</p>`;}
@@ -3679,24 +3981,24 @@ async function sendPushNow(){
 }
 async function addStudent(){
   const name=document.getElementById('stu-name').value.trim(),id=document.getElementById('stu-id').value.trim(),pw=document.getElementById('stu-pw').value.trim(),memo=document.getElementById('stu-memo').value.trim(),msg=document.getElementById('stu-msg');
-  if(!name||!id||!pw){showMsg(msg,'이름, 아이디, 비밀번호를 모두 입력하세요.','err');return;}
+  if(!name||!id||(!pw&&!_pickedAcc)){showMsg(msg,'이름, 아이디, 비밀번호를 모두 입력하세요.','err');return;}
   showMsg(msg,'⏳ 등록 중…','ok');
   const grade=document.getElementById('stu-grade').value||'수강생';
   try{const r=await api({action:'add_student',pw:ADMIN_PW,data:JSON.stringify({name,id,password:pw,memo,grade})});
-  if(r&&r.success){showMsg(msg,'✅ '+name+' 님('+grade+')이 등록됐습니다!','ok');['stu-name','stu-id','stu-pw','stu-memo'].forEach(i=>document.getElementById(i).value='');document.getElementById('stu-grade').value='수강생';loadStudentList();loadRosterCheck(true);afterRosterChange();}
+  if(r&&r.success){showMsg(msg,'✅ '+name+' 님('+grade+')이 등록됐습니다!'+(r.linked?' (다른 기수와 같은 계정 — 비밀번호는 그대로예요)':''),'ok');_pickedAcc=false;document.getElementById('stu-pw').placeholder='초기 비밀번호';['stu-name','stu-id','stu-pw','stu-memo'].forEach(i=>document.getElementById(i).value='');document.getElementById('stu-grade').value='수강생';loadStudentList();loadRosterCheck(true);afterRosterChange();}
   else{showMsg(msg,'❌ '+(r&&r.error||'오류'),'err');}}
   catch(e){showMsg(msg,'❌ '+e.message,'err');}
 }
 async function deleteStudent(name){
   const toast=document.getElementById('toast');
   const safeName=name.replace(/'/g,"\\'");
-  toast.innerHTML=`👥 "<b>${name}</b>" 수강생을 삭제하시겠습니까? &nbsp;<button onclick="this.closest('[id=toast]')?.classList.remove('show');_confirmDeleteStudent('${safeName}')" style="background:var(--red);color:#fff;border:none;border-radius:4px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);">삭제</button>&nbsp;<button onclick="this.closest('[id=toast]')?.classList.remove('show')" style="background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:4px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);">취소</button>`;
+  toast.innerHTML=`👥 "<b>${name}</b>" 수강생을 이 기수에서 빼시겠습니까? (계정과 다른 기수는 그대로) &nbsp;<button onclick="this.closest('[id=toast]')?.classList.remove('show');_confirmDeleteStudent('${safeName}')" style="background:var(--red);color:#fff;border:none;border-radius:4px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);">삭제</button>&nbsp;<button onclick="this.closest('[id=toast]')?.classList.remove('show')" style="background:rgba(255,255,255,.15);color:#fff;border:none;border-radius:4px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);">취소</button>`;
   toast.classList.add('show');
   setTimeout(()=>{toast.classList.remove('show');toast.innerHTML='';},6000);
 }
 async function _confirmDeleteStudent(name){
   showToast('⏳ 삭제 중…');
-  try{await api({action:'delete_student',pw:ADMIN_PW,name});loadStudentList();showToast('🗑 수강생이 삭제됐습니다.');}
+  try{await api({action:'delete_student',pw:ADMIN_PW,name});loadStudentList();showToast('🗑 이 기수에서 뺐습니다.');}
   catch(e){showToast('❌ '+e.message);}
 }
 
@@ -3743,7 +4045,7 @@ function renderStudentDetail(){
 
 /* ── NOTICE ── */
 async function loadCurrentNotice(){const el=document.getElementById('notice-preview');if(!el)return;try{const r=await api({action:'getNotice'});el.textContent=(r&&r.text)?r.text:'현재 활성 공지가 없습니다.';if(r&&r.text)document.getElementById('notice-input').value=r.text;}catch(e){el.textContent='불러오기 실패: '+e.message;}}
-async function saveNotice(){const text=document.getElementById('notice-input').value.trim(),msg=document.getElementById('notice-msg');if(!text){showMsg(msg,'공지 내용을 입력해 주세요.','err');return;}showMsg(msg,'⏳ 등록 중…','ok');try{const r=await api({action:'save_notice',pw:ADMIN_PW,text,push:pushWanted('notice-push')?1:0});if(r&&r.success){showMsg(msg,'✅ 등록됐습니다!'+pushResultText(r.push),'ok');loadCurrentNotice();}else{showMsg(msg,'❌ '+(r&&r.error||'오류'),'err');}}catch(e){showMsg(msg,'❌ '+e.message,'err');}}
+async function saveNotice(){const text=document.getElementById('notice-input').value.trim(),msg=document.getElementById('notice-msg');if(!text){showMsg(msg,'공지 내용을 입력해 주세요.','err');return;}showMsg(msg,'⏳ 등록 중…','ok');try{const all=!!(ME&&ME.all&&document.getElementById('notice-all')&&document.getElementById('notice-all').checked);const r=await api({action:all?'g_notice_all':'save_notice',pw:ADMIN_PW,text,push:pushWanted('notice-push')?1:0});if(r&&r.success){showMsg(msg,'✅ 등록됐습니다!'+(all?' ('+(r.names||[]).join(', ')+')':'')+pushResultText(r.push),'ok');loadCurrentNotice();}else{showMsg(msg,'❌ '+(r&&r.error||'오류'),'err');}}catch(e){showMsg(msg,'❌ '+e.message,'err');}}
 async function deleteNotice(){
   const msg=document.getElementById('notice-msg');
   // confirm() 대신 토스트 확인 방식
@@ -4011,18 +4313,21 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')closePopup();});
 (function() {
   try {
     const savedPw = sessionStorage.getItem(ADMIN_SESSION_KEY);
+    try { const li = localStorage.getItem('gf_adm_id'); if (li) document.getElementById('id-in').value = li; } catch(e) {}
     if (savedPw && savedPw.includes('.')) {   // 토큰 형식일 때만 (예전 세션값은 무시)
       ADMIN_PW = savedPw;
       setTimeout(showDefaultPwBanner, 0);
       document.getElementById('login-screen').style.display = 'none';
       document.getElementById('admin-app').style.display = 'block';
-      loadAll();
+      let me = null; try { me = JSON.parse(sessionStorage.getItem('gf_adm_me') || 'null'); } catch(e) {}
+      if (me) { setMe(me); loadAll(); refreshMe(); }
+      else refreshMe().then(ok => { if (ok) loadAll(); });
     }
   } catch(e) {}
 })();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.14-1';
+const APP_VER='2026.12.14-2';
 (function(){
   const PAGE=()=>location.pathname;
   let newVer=null, shown=false;
