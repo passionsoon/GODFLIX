@@ -1530,6 +1530,13 @@ html{-webkit-overflow-scrolling:touch;}
 .btn-tool:hover{background:rgba(255,255,255,.13);color:var(--white);}
 .btn-tool.active{background:rgba(229,9,20,.15);border-color:rgba(229,9,20,.3);color:var(--white);}
 .btn-tool.spinning svg{animation:spin .7s linear infinite;}
+.coh-pick{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:20px;}
+.coh-box{background:#1f1f1f;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:22px 20px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px;}
+.coh-t{font-size:18px;font-weight:800;color:#fff;}
+.coh-s{font-size:12.5px;color:#999;margin-bottom:6px;}
+.coh-b{background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.14);color:#fff;border-radius:8px;padding:14px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;text-align:left;}
+.coh-b.on{border-color:#e50914;background:rgba(229,9,20,.12);}
+.coh-b:active{transform:scale(.98);}
 </style>
 </head>
 <body>
@@ -1578,6 +1585,7 @@ html{-webkit-overflow-scrolling:touch;}
       <button role="menuitem" onclick="hdrMenuGo('bm')">📌 내 책갈피</button>
       <button role="menuitem" onclick="hdrMenuGo('mine')">📂 내가 쓴 글</button>
       <button role="menuitem" id="hdr-push" style="display:none" onclick="hdrMenuGo('push')">🔔 폰 알림 받기</button>
+      <button role="menuitem" id="hdr-coh" style="display:none" onclick="hdrMenuGo('coh')">🏫 기수 바꾸기</button>
       <button role="menuitem" onclick="hdrMenuGo('pw')">🔑 비밀번호 변경</button>
       <button role="menuitem" class="danger" onclick="hdrMenuGo('out')">🚪 나가기</button>
     </div>
@@ -2079,9 +2087,17 @@ async function initAutoLogin() {
     }
     if (saved.tok && saved.user) {
       authTok = saved.tok;
+      _myCohorts = saved.cohorts || []; updateCohortMenu();
       await doLogin(saved.user, saved.id);
       gasApi({ action: 'auth', tok: saved.tok }).then(r => {
         if (r && r.invalid) { forceRelogin(); return; }
+        if (r && r.cohorts) { _myCohorts = r.cohorts; updateCohortMenu(); try { const o = JSON.parse(storage.getItem(key) || 'null'); if (o) { o.cohorts = r.cohorts; storage.setItem(key, JSON.stringify(o)); } } catch(e) {} }
+        if (r && r.success && r.token && r.switched) {   // 🏫 다른 기수로 옮겨짐 → 새 기수로 다시 열기
+          storage.setItem(key, JSON.stringify({ id: saved.id, user: r.user, tok: r.token, cohorts: r.cohorts || [] }));
+          showToast('🏫 ' + ((r.cohort && r.cohort.name) || '새 기수') + '(으)로 들어가요…');
+          setTimeout(() => location.reload(), 900);
+          return;
+        }
         if (r && r.success && r.token) {          // 이름·과정이 바뀐 경우 새 토큰
           authTok = r.token;
           storage.setItem(key, JSON.stringify({ id: saved.id, user: r.user, tok: r.token }));
@@ -2152,7 +2168,7 @@ async function verifyLogin(idVal, pwVal) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const j = await gasApi({ action: 'login', id: String(idVal).trim(), pw: String(pwVal).trim() });
-      if (j && j.success && j.user) return { user: j.user, tok: j.token || '' };
+      if (j && j.success && j.user) return { user: j.user, tok: j.token || '', cohorts: j.cohorts || [], cohort: j.cohort || null };
       if (j && j.invalid) return { invalid: true, error: j.error || '아이디 또는 비밀번호가 올바르지 않습니다.' };
       return { error: (j && j.error) || '서버 응답 오류' };
     } catch (e) {
@@ -2182,7 +2198,7 @@ async function doLogin(matched, idVal) {
   showToast('환영합니다, ' + userName + ' 님!');
 }
 
-function progKey(){ return 'gf_prog_' + userName; }
+function progKey(){ return 'gf_prog_' + userName + ukSuf(); }
 function saveProgLocal(){ try { localStorage.setItem(progKey(), JSON.stringify(progressMap)); } catch(e){} }
 async function loadProgress(){
   if (!authTok || !userName) return false;
@@ -2546,7 +2562,7 @@ function backToFsAfterWriting(){
   const o=document.getElementById('fs-overlay'); if(!o||!o.classList.contains('open'))return;
   ensureFs().then(()=>lockTo('landscape'),()=>{});
 }
-const fbDraftKey=()=>'gf_fb_draft_'+userName;
+const fbDraftKey=()=>'gf_fb_draft_'+userName+ukSuf();
 function setFbKind(k){ _fbKind=k==='질문'?'질문':'느낀점'; document.querySelectorAll('.fb-kind').forEach(b=>b.classList.toggle('on',b.dataset.k===_fbKind)); saveFbDraft(); }
 function saveFbDraft(){ try{ localStorage.setItem(fbDraftKey(),JSON.stringify({vid:document.getElementById('fb-video').value,kind:_fbKind,text:document.getElementById('fb-text').value})); }catch(e){} }
 function openFeedback(vid,opts){
@@ -2640,7 +2656,8 @@ function gasApi(params){
   return new Promise((resolve,reject)=>{
     const cb='_cb_'+Date.now()+'_'+Math.random().toString(36).slice(2);
     const s=document.createElement('script');
-    s.src=SHEET_URL+'?'+new URLSearchParams({...params,callback:cb});
+    const gk=curGK();
+    s.src=SHEET_URL+'?'+new URLSearchParams({...(gk?{gk}:{}),...params,callback:cb});
     const t=setTimeout(()=>{cleanup();reject(new Error('서버 응답 시간 초과'));},45000);
     const cleanup=()=>{delete window[cb];s.parentNode&&s.parentNode.removeChild(s);};
     window[cb]=d=>{clearTimeout(t);cleanup();resolve(d);};
@@ -2649,8 +2666,58 @@ function gasApi(params){
   });
 }
 
+/* ═══ 🏫 기수: 로그인 토큰에 적힌 기수의 강의·기록만 봄 ═══ */
+let _myCohorts = [], _vidGK = null;
+function tokCohort(t){ try{ const p=String(t||'').split('.')[0]; if(!p) return ''; const j=JSON.parse(decodeURIComponent(escape(atob(p.replace(/-/g,'+').replace(/_/g,'/'))))); return j&&j.c?String(j.c):''; }catch(e){ return ''; } }
+function savedTok(){ try{ const a=JSON.parse(localStorage.getItem(AUTO_KEY)||'null')||JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null'); return (a&&a.tok)||''; }catch(e){ return ''; } }
+function curGK(){ return tokCohort(authTok) || (userName ? '' : tokCohort(savedTok())) || ''; }
+function ukSuf(){ const c=curGK(); return c && c!=='k1' ? '@'+c : ''; }          // 첫 기수(k1)는 예전 저장 이름 그대로
+function cvKey(){ const c=curGK(); return 'gf_cache_videos' + (c && c!=='k1' ? '_'+c : ''); }
+// 로그인한 기수와 지금 보이는 강의 목록의 기수가 다르면 다시 불러옴
+function ensureCohortVideos(){
+  if(_vidGK === curGK()) return;
+  const cached = cacheGet(cvKey(), true);
+  VIDEOS = cached && cached.length ? cached : [];
+  _vidGK = VIDEOS.length ? curGK() : null;
+  if(VIDEOS.length){ buildGradeTabs(); renderCatalog(); updateFeatured(latestIdx()); initHeroCarousel(); } else renderSkeleton(2, 5);
+  loadVideosFromServer();
+}
+function updateCohortMenu(){
+  const b=document.getElementById('hdr-coh'); if(!b) return;
+  const many=(_myCohorts||[]).length>1;
+  b.style.display=many?'':'none';
+  if(many){ const c=_myCohorts.find(x=>x.id===curGK()); b.textContent='🏫 기수 바꾸기'+(c?' (지금: '+c.name+')':''); }
+}
+// 기수 고르기 창 (두 기수 이상일 때만)
+function pickCohort(list, cur){
+  return new Promise(res=>{
+    const ov=document.createElement('div');
+    ov.className='coh-pick';
+    ov.innerHTML='<div class="coh-box"><div class="coh-t">🏫 어느 기수로 들어갈까요?</div><div class="coh-s">들어간 뒤에도 내 메뉴에서 바꿀 수 있어요</div>'+
+      list.map(c=>'<button class="coh-b'+(c.id===cur?' on':'')+'" data-id="'+String(c.id).replace(/"/g,'')+'">'+String(c.name).replace(/[<>&"]/g,'')+'</button>').join('')+'</div>';
+    ov.querySelectorAll('.coh-b').forEach(b=>b.onclick=()=>{ ov.remove(); res(b.dataset.id); });
+    document.body.appendChild(ov);
+  });
+}
+async function changeCohort(){
+  if(!authTok){ showToast('로그인 후 이용하세요'); return; }
+  let list=_myCohorts||[];
+  try{ const r=await gasApi({action:'my_cohorts',tok:authTok}); if(r&&r.cohorts){ list=r.cohorts; _myCohorts=list; } }catch(e){}
+  if(list.length<2){ updateCohortMenu(); showToast('들어갈 수 있는 기수가 하나예요'); return; }
+  const pick=await pickCohort(list, curGK());
+  if(!pick || pick===curGK()) return;
+  try{
+    const r=await gasApi({action:'switch_cohort',tok:authTok,c:pick});
+    if(!(r&&r.success&&r.token)){ showToast('⚠️ '+((r&&r.error)||'바꾸지 못했어요')); return; }
+    if(currentVideo&&maxReachedSec>5){ try{ saveRecord(true); saveProgress(); }catch(e){} }
+    [[localStorage,AUTO_KEY],[sessionStorage,SESSION_KEY]].forEach(([st,k])=>{ try{ const o=JSON.parse(st.getItem(k)||'null'); if(o){ o.tok=r.token; o.user=r.user||o.user; o.cohorts=r.cohorts||list; st.setItem(k,JSON.stringify(o)); } }catch(e){} });
+    showToast('🏫 '+((r.cohort&&r.cohort.name)||'')+'(으)로 바꾸는 중…');
+    setTimeout(()=>location.reload(), 600);
+  }catch(e){ showToast('⚠️ 서버 연결 실패'); }
+}
+
 /* ─ CACHE KEYS ─ */
-const CACHE_VIDEOS_KEY  = 'gf_cache_videos';
+const CACHE_VIDEOS_KEY  = 'gf_cache_videos';   // 실제 저장 이름은 cvKey() — 기수마다 따로
 const CACHE_USERS_KEY   = 'gf_cache_users';
 const CACHE_TTL_MS      = 10 * 60 * 1000; // 10분
 
@@ -2671,7 +2738,7 @@ function cacheGet(key, ignoreTtl = false) {
 async function init(){
   // 1. 캐시된 영상 목록 즉시 표시 (서버 응답 기다리지 않음)
   // 저장된 목록은 오래됐어도 일단 바로 보여주고, 최신 목록은 뒤에서 받아 교체
-  const cachedVideos = cacheGet(CACHE_VIDEOS_KEY, true);
+  const cachedVideos = cacheGet(cvKey(), true); _vidGK = curGK();
   if (cachedVideos && cachedVideos.length) {
     VIDEOS = cachedVideos;
     buildGradeTabs(); renderCatalog(); updateFeatured(latestIdx()); initHeroCarousel(); if(userName)setTimeout(checkNews,2500);
@@ -2698,12 +2765,14 @@ async function loadVideosFromServer(retryCount=0) {
         c.innerHTML='<div class="loading-state" style="color:var(--g3);font-size:13px;">📡 강의 목록 불러오는 중…</div>';
       }
     }
+    const gkAsked=curGK();
     const j=await gasApi({action:'videos'});
+    if(gkAsked!==curGK()) return;   // 그사이 기수가 바뀜 → 이 응답은 버림
     // GAS 응답 형태: {videos:[...]} 또는 {result:'success', videos:[...]} 또는 {items:[...]}
     const list = j.videos || j.items || [];
     if(list.length){
-      VIDEOS=list;
-      cacheSet(CACHE_VIDEOS_KEY, list);
+      VIDEOS=list; _vidGK=gkAsked;
+      cacheSet(cvKey(), list);
       buildGradeTabs();renderCatalog();updateFeatured(latestIdx());
       initHeroCarousel();
     }else if(!VIDEOS.length){
@@ -2747,17 +2816,28 @@ async function confirmLogin(){
     err.textContent = r.invalid ? '❌ '+r.error : (r.error&&/잠겼/.test(r.error)) ? '🔒 '+r.error : '⚠️ 서버 연결 실패. 잠시 후 다시 눌러보세요.';
     err.style.display='block';resetBtn();return;
   }
-  const matched=r.user;
+  let matched=r.user;
   authTok=r.tok||'';
+  // 🏫 두 기수 이상에 들어가 있으면 어느 기수로 들어갈지 고름
+  let cohorts=r.cohorts||[];
+  if(cohorts.length>1){
+    resetBtn();
+    const pick=await pickCohort(cohorts, r.cohort&&r.cohort.id);
+    if(pick && r.cohort && pick!==r.cohort.id){
+      try{ const s2=await gasApi({action:'switch_cohort',tok:authTok,c:pick}); if(s2&&s2.success&&s2.token){ authTok=s2.token; matched=s2.user||matched; cohorts=s2.cohorts||cohorts; } }catch(e){}
+    }
+  }
 
   // 세션 저장 — 새로고침해도 로그인 유지 (탭 닫으면 초기화)
-  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({id:idVal, user:matched, tok:authTok})); } catch(e){}
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({id:idVal, user:matched, tok:authTok, cohorts})); } catch(e){}
 
   // 자동로그인 체크 시 저장
   const autoCheck=document.getElementById('auto-login-check');
   if(autoCheck?.checked){
-    localStorage.setItem(AUTO_KEY,JSON.stringify({id:idVal,user:matched,tok:authTok}));
+    localStorage.setItem(AUTO_KEY,JSON.stringify({id:idVal,user:matched,tok:authTok,cohorts}));
   }
+  _myCohorts=cohorts; updateCohortMenu();
+  ensureCohortVideos();
 
   resetBtn();
   await doLogin(matched,idVal);
@@ -2794,7 +2874,7 @@ function goToLogin(){
   document.getElementById('header-user-area').style.display='none';
   document.getElementById('id-input').value='';
   document.getElementById('pw-input').value='';
-  userName='';authTok='';progressMap={};currentVideo=null;userRole='수강생';_mw=null;_mwAt=0;renderMyWeek();syncMyLearn();
+  userName='';authTok='';progressMap={};currentVideo=null;userRole='수강생';_myCohorts=[];updateCohortMenu();_mw=null;_mwAt=0;renderMyWeek();syncMyLearn();
   _bm=[];_bmDel=[];_rw=[];closeBmModal();
   _lts=null;_ltShown={};_ltQueue=[];document.getElementById('lt-pop').classList.remove('show');closeLtBox();renderLtBadge();
 }
@@ -2845,7 +2925,7 @@ function filteredVideos(){
 /* ─ STATS ─ */
 /* ─ 📅 나의 이번 주: 이번 주·지난주 시청 시간, 연속 시청 주 ─ */
 let _mw=null,_mwAt=0,_mwP=null;
-const mwKey=()=>'gf_myweek_'+userName, mwLogKey=()=>'gf_mwlog_'+userName;
+const mwKey=()=>'gf_myweek_'+userName+ukSuf(), mwLogKey=()=>'gf_mwlog_'+userName+ukSuf();
 function kstMonday(t){ const d=new Date(t+9*3600000); const dow=d.getUTCDay(); const m=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-((dow+6)%7)*86400000); return m.getTime()-9*3600000; }
 function mwLog(){ try{ return JSON.parse(localStorage.getItem(mwLogKey())||'[]'); }catch(e){ return []; } }
 function mwAddLocal(sec){   // 방금 본 시간 → 서버 집계(최대 10분 늦음)가 따라오기 전까지 화면에 바로 반영
@@ -3619,9 +3699,9 @@ function sendPlayer(method,value,isFs=false){
    📌 책갈피 — 강의 속 장면을 메모와 함께 저장 (서버에도 저장돼서 다른 기기에서도 보임)
 ═══════════════════════════ */
 let _bm=[],_bmDel=[],_bmNew=null;
-function bmKeyL(){ return 'gf_bm_'+userName; }
+function bmKeyL(){ return 'gf_bm_'+userName+ukSuf(); }
 // 관리자가 이름을 고치면: 이 기기에 남은(아직 못 보낸) 책갈피도 새 이름으로
-function bmMigrate(oldN,newN){ try{ if(!oldN||!newN||oldN===newN)return; const o=localStorage.getItem('gf_bm_'+oldN); if(o&&!localStorage.getItem('gf_bm_'+newN))localStorage.setItem('gf_bm_'+newN,o); localStorage.removeItem('gf_bm_'+oldN); }catch(e){} }
+function bmMigrate(oldN,newN){ try{ if(!oldN||!newN||oldN===newN)return; const o=localStorage.getItem('gf_bm_'+oldN+ukSuf()); if(o&&!localStorage.getItem('gf_bm_'+newN+ukSuf()))localStorage.setItem('gf_bm_'+newN,o); localStorage.removeItem('gf_bm_'+oldN); }catch(e){} }
 function bmLoadLocal(){ try{ const o=JSON.parse(localStorage.getItem(bmKeyL())||'{}'); _bm=Array.isArray(o.items)?o.items:[]; _bmDel=Array.isArray(o.del)?o.del:[]; }catch(e){ _bm=[];_bmDel=[]; } }
 function bmSaveLocal(){ if(!userName)return; try{ localStorage.setItem(bmKeyL(),JSON.stringify({items:_bm,del:_bmDel})); }catch(e){} }
 function bmPush(it){
@@ -4147,7 +4227,7 @@ document.addEventListener('click',e=>{ if(!e.target.closest('#hdr-menu'))closeHd
 document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeHdrMenu(); });
 function hdrMenuGo(k){
   closeHdrMenu();
-  if(k==='stats')openMyStats(); else if(k==='bm')openBmModal(); else if(k==='lt')openLtBox(); else if(k==='mine')showMyFeedback(); else if(k==='pw')openPwModal(); else if(k==='push'){ if(pushOn())disablePush(); else enablePush(); } else if(k==='out')goToLogin();
+  if(k==='stats')openMyStats(); else if(k==='bm')openBmModal(); else if(k==='lt')openLtBox(); else if(k==='mine')showMyFeedback(); else if(k==='pw')openPwModal(); else if(k==='coh')changeCohort(); else if(k==='push'){ if(pushOn())disablePush(); else enablePush(); } else if(k==='out')goToLogin();
 }
 
 /* ══════════════════════════════════
@@ -4373,7 +4453,7 @@ let _noticeAt='', _noticeTxt='', _newsDone=false;
 function npEsc(t){ return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function vidUpAt(v){ const m=String((v&&v.id)||'').match(/(\d{12,})/); return m?Number(m[1]):0; }   // 강의 번호표에 들어 있는 올린 시각
 function isNewVid(v){ const t=vidUpAt(v); return t>0 && Date.now()-t < 10*864e5; }               // 올린 지 10일 안 = NEW
-function seenKey(){ return 'gf_seen_'+userName; }
+function seenKey(){ return 'gf_seen_'+userName+ukSuf(); }
 function getSeen(){ try{ return JSON.parse(localStorage.getItem(seenKey())||'null'); }catch(e){ return null; } }
 function markSeen(){ try{ localStorage.setItem(seenKey(), JSON.stringify({ v:VIDEOS.map(v=>v.id), n:_noticeAt||'' })); }catch(e){} }
 function checkNews(){
@@ -4735,7 +4815,7 @@ function showIosInstallGuide() {
 init();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.14-1';
+const APP_VER='2026.12.14-2';
 (function(){
   const PAGE=()=>{ const p=location.pathname; return p.endsWith('/')?p+'index.html':p; };
   let newVer=null, shown=false;
