@@ -14,6 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>갓플릭스 – GODFLIX</title>
+<link rel="preconnect" href="https://unagmymwgmyrfnpjelyj.supabase.co" crossorigin>
 <link rel="preconnect" href="https://drive.google.com">
 <link rel="preconnect" href="https://lh3.googleusercontent.com">
 <script>
@@ -1942,7 +1943,7 @@ html{-webkit-overflow-scrolling:touch;}
 
 <script>
 /* ─ CONFIG ─ */
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxygUx-v4SAwg_MSa6SmZJNqjZZFRFWNkyvRtWgFa8k70_fHeVOD-0x2xYvoJyolJhC/exec';
+const SHEET_URL = 'https://unagmymwgmyrfnpjelyj.supabase.co/functions/v1/api';   // 🚀 새 서버 (예전 구글 스크립트 주소도 계속 이곳으로 넘겨줌)
 
 /* ─ STATE ─ */
 let VIDEOS=[],studentList=[],progressMap={};
@@ -4734,7 +4735,7 @@ function showIosInstallGuide() {
 init();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.01-2';
+const APP_VER='2026.12.14-1';
 (function(){
   const PAGE=()=>{ const p=location.pathname; return p.endsWith('/')?p+'index.html':p; };
   let newVer=null, shown=false;
