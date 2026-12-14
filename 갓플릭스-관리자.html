@@ -17,6 +17,7 @@
   window.addEventListener('unhandledrejection',function(e){ var r=e.reason; report('(Promise) '+((r&&r.message)||String(r)),r&&r.stack?String(r.stack).split('\n').slice(0,2).join(' ← '):''); });
 })();
 </script>
+<link rel="preconnect" href="https://unagmymwgmyrfnpjelyj.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
@@ -1296,7 +1297,8 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
 <div class="toast" id="toast"></div>
 
 <script>
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxygUx-v4SAwg_MSa6SmZJNqjZZFRFWNkyvRtWgFa8k70_fHeVOD-0x2xYvoJyolJhC/exec';
+const SHEET_URL = 'https://unagmymwgmyrfnpjelyj.supabase.co/functions/v1/api';   // 🚀 새 서버
+const GAS_URL   = 'https://script.google.com/macros/s/AKfycbxygUx-v4SAwg_MSa6SmZJNqjZZFRFWNkyvRtWgFa8k70_fHeVOD-0x2xYvoJyolJhC/exec';   // 사진 올리기(구글 드라이브)는 예전 구글 스크립트가 맡음
 const ADMIN_URL  = SHEET_URL;
 let   ADMIN_PW   = ''; // 로그인 후 서버가 발급한 관리자 토큰 (12시간 유효, 비밀번호 자체는 저장하지 않음)
 
@@ -3203,7 +3205,7 @@ async function uploadImage(file, name){
   const p = await prepImage(file);
   let r = null;
   try {
-    const res = await fetch(SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ type: 'img_upload', pw: ADMIN_PW, name: name || '', mime: p.mime, b64: p.dataUrl.split(',')[1] }) });
+    const res = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ type: 'img_upload', pw: ADMIN_PW, name: name || '', mime: p.mime, b64: p.dataUrl.split(',')[1] }) });
     r = await res.json();
   } catch (e) { throw new Error('서버에 연결하지 못했어요. 잠시 후 다시 해 주세요'); }
   if (!r || !r.success || !r.url) { if (r && /비밀번호 오류|다시 로그인/.test(r.error || '')) handleExpired(); throw new Error((r && r.error) || '올리지 못했어요'); }
@@ -4020,7 +4022,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')closePopup();});
 })();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.01-3';
+const APP_VER='2026.12.14-1';
 (function(){
   const PAGE=()=>location.pathname;
   let newVer=null, shown=false;
