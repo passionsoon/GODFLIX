@@ -1537,6 +1537,12 @@ html{-webkit-overflow-scrolling:touch;}
 .coh-b{background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.14);color:#fff;border-radius:8px;padding:14px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;text-align:left;}
 .coh-b.on{border-color:#e50914;background:rgba(229,9,20,.12);}
 .coh-b:active{transform:scale(.98);}
+.fp-in{background:#2a2a2a;border:1.5px solid rgba(255,255,255,.16);color:#fff;border-radius:8px;padding:13px 12px;font-size:16px;font-family:inherit;outline:none;width:100%;box-sizing:border-box;}
+.fp-in:focus{border-color:#e50914;}
+.fp-err{color:#ff6b6b;font-size:13px;min-height:16px;}
+.fp-ok{background:#e50914;color:#fff;border:none;border-radius:8px;padding:14px;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit;}
+.fp-ok:disabled{opacity:.6;}
+.fp-x{background:none;border:none;color:#999;font-size:13px;cursor:pointer;font-family:inherit;padding:4px;}
 </style>
 </head>
 <body>
@@ -2169,6 +2175,7 @@ async function verifyLogin(idVal, pwVal) {
     try {
       const j = await gasApi({ action: 'login', id: String(idVal).trim(), pw: String(pwVal).trim() });
       if (j && j.success && j.user) return { user: j.user, tok: j.token || '', cohorts: j.cohorts || [], cohort: j.cohort || null };
+      if (j && j.needSetPw) return { needSetPw: true, id: j.id || idVal };
       if (j && j.invalid) return { invalid: true, error: j.error || '아이디 또는 비밀번호가 올바르지 않습니다.' };
       return { error: (j && j.error) || '서버 응답 오류' };
     } catch (e) {
@@ -2689,6 +2696,37 @@ function updateCohortMenu(){
   if(many){ const c=_myCohorts.find(x=>x.id===curGK()); b.textContent='🏫 기수 바꾸기'+(c?' (지금: '+c.name+')':''); }
 }
 // 기수 고르기 창 (두 기수 이상일 때만)
+// 🔑 처음 비밀번호 정하기 (데이터센터 명단으로 새로 들어온 분)
+function firstPwDialog(id){
+  return new Promise(res=>{
+    const ov=document.createElement('div');
+    ov.className='coh-pick';
+    ov.innerHTML='<div class="coh-box"><div class="coh-t">🔑 처음 오셨네요!</div>'+
+      '<div class="coh-s">앞으로 들어올 때 쓸 비밀번호를 정해 주세요 (4자 이상).<br>아이디는 <b style="color:#fff">'+String(id).replace(/[<>&"]/g,'')+'</b> 입니다.</div>'+
+      '<input type="password" class="fp-in" id="fp-1" placeholder="새 비밀번호" autocomplete="new-password">'+
+      '<input type="password" class="fp-in" id="fp-2" placeholder="한 번 더" autocomplete="new-password" enterkeyhint="done">'+
+      '<div class="fp-err" id="fp-err"></div>'+
+      '<button class="fp-ok" id="fp-ok">정하고 들어가기</button><button class="fp-x" id="fp-x">취소</button></div>';
+    document.body.appendChild(ov);
+    const a=ov.querySelector('#fp-1'), b=ov.querySelector('#fp-2'), e=ov.querySelector('#fp-err'), ok=ov.querySelector('#fp-ok');
+    setTimeout(()=>a.focus(),50);
+    b.addEventListener('keydown',ev=>{ if(ev.key==='Enter') ok.click(); });
+    a.addEventListener('keydown',ev=>{ if(ev.key==='Enter') b.focus(); });
+    ov.querySelector('#fp-x').onclick=()=>{ ov.remove(); res(null); };
+    ok.onclick=async()=>{
+      const p1=a.value.trim(), p2=b.value.trim();
+      if(p1.length<4){ e.textContent='비밀번호는 4자 이상으로 정해 주세요'; return; }
+      if(p1!==p2){ e.textContent='두 번 적은 비밀번호가 달라요'; return; }
+      ok.disabled=true; ok.textContent='정하는 중…'; e.textContent='';
+      try{
+        const j=await gasApi({action:'first_pw',id:String(id),newpw:p1});
+        if(j&&j.success&&j.user){ ov.remove(); showToast('🔑 비밀번호를 정했어요. 다음부터는 이 비밀번호로 들어오세요'); res({ user:j.user, tok:j.token||'', cohorts:j.cohorts||[], cohort:j.cohort||null, id:j.user.id }); return; }
+        e.textContent=(j&&j.error)||'정하지 못했어요. 다시 해 주세요';
+      }catch(x){ e.textContent='서버 연결 실패. 잠시 후 다시 눌러 주세요'; }
+      ok.disabled=false; ok.textContent='정하고 들어가기';
+    };
+  });
+}
 function pickCohort(list, cur){
   return new Promise(res=>{
     const ov=document.createElement('div');
@@ -2801,17 +2839,25 @@ async function loadVideos(){ await loadVideosFromServer(); }
 
 /* ─ LOGIN ─ */
 async function confirmLogin(){
-  const idVal=document.getElementById('id-input').value.trim();
+  let idVal=document.getElementById('id-input').value.trim();
   const pwVal=document.getElementById('pw-input').value.trim();
   const btn=document.getElementById('confirm-btn');
   const err=document.getElementById('error-msg');
-  if(!idVal||!pwVal){showToast('아이디와 비밀번호를 입력해 주세요');return;}
+  if(!idVal){showToast('아이디를 입력해 주세요');return;}
   err.style.display='none';
   btn.disabled=true;btn.classList.add('loading');btn.textContent='로그인 중…';
 
   const resetBtn=()=>{btn.disabled=false;btn.classList.remove('loading');btn.textContent='입장하기';};
 
-  const r=await verifyLogin(idVal,pwVal);
+  let r=await verifyLogin(idVal,pwVal);
+  // 🔑 처음 오신 분: 비밀번호를 직접 정하고 바로 들어감
+  if(r.needSetPw){
+    resetBtn();
+    const fr=await firstPwDialog(r.id);
+    if(!fr) return;
+    r=fr; idVal=r.id||idVal;
+    document.getElementById('pw-input').value='';
+  }
   if(!r.user){
     err.textContent = r.invalid ? '❌ '+r.error : (r.error&&/잠겼/.test(r.error)) ? '🔒 '+r.error : '⚠️ 서버 연결 실패. 잠시 후 다시 눌러보세요.';
     err.style.display='block';resetBtn();return;
@@ -4815,7 +4861,7 @@ function showIosInstallGuide() {
 init();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.14-2';
+const APP_VER='2026.12.14-3';
 (function(){
   const PAGE=()=>{ const p=location.pathname; return p.endsWith('/')?p+'index.html':p; };
   let newVer=null, shown=false;
