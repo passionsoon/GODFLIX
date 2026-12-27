@@ -76,8 +76,11 @@ self.addEventListener('notificationclick', e => {
   const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
   e.waitUntil((async () => {
     const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // 같은 화면(수강생 화면 / 관리자 화면)이 열려 있으면 그 창으로, 없으면 새로 열기
+    const page = u => { try { return new URL(u).pathname.replace(/index\.html$/, ''); } catch (_) { return ''; } };
+    const want = page(url);
     for (const c of cs) {
-      if (c.url.startsWith(self.registration.scope)) {
+      if (c.url.startsWith(self.registration.scope) && page(c.url) === want) {
         try { await c.focus(); } catch (_) {}
         try { c.postMessage({ gfOpen: url }); } catch (_) {}
         return;
