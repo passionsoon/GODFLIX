@@ -1213,6 +1213,11 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
   <div class="tab-section" id="ts-settings">
     <div class="sec-title">⚙️ <em>설정</em></div>
 
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="panel-title">📲 내 폰으로 알림 받기 <span style="font-size:12px;color:var(--g3);font-weight:400">수강생이 느낀점·질문을 남기거나 화면 오류가 나면 바로 알려 드려요</span></div>
+      <div id="ap-box"><div class="spinner"></div></div>
+    </div>
+
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
 
       <!-- 관리자 비밀번호 변경 -->
@@ -1737,7 +1742,7 @@ function switchTab(t) {
   if (t==='range')    { if (_rg) renderRange(); else rgQuick(_rgQ || 'thisweek'); }   // 처음 들어가면 이번 주
   if (t==='dropoff')  loadDropoff(false);
   if (t==='dashboard') { renderCare(); loadLive(false); }
-  if (t==='settings') { initSettings(); loadClientErr(true); loadPushInfo(true); }
+  if (t==='settings') { initSettings(); loadClientErr(true); loadPushInfo(true); apRender(); }
   if (t==='cohorts')  loadCohortsTab();
   if (t==='videos' || t==='notice') loadPushInfo(false);
 }
@@ -2993,6 +2998,7 @@ async function loadAll(retry = 0) {
     loadLive(true); liveTick();
     loadTodayCount(true);
     loadCare(false);
+    setTimeout(() => { apGotoFromLink(); apMaybeAsk(); apRefresh(); }, 1500);   // 📲 관리자 폰 알림
     // 일자별(오늘)도 미리 받아 두기 → 탭을 열면 바로 보임
     api({ action: 'daily', pw: ADMIN_PW, days: 14, date: '' }).then(r => { if (r && !r.error) { acSet('daily_today', r); } }).catch(() => {});
   }
@@ -4353,8 +4359,122 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')closePopup();});
   } catch(e) {}
 })();
 
+/* ════════════════════════════════════════════
+   📲 관리자 폰 알림 — 느낀점·질문·화면 오류가 생기면 이 기기로 알림
+   · 신학부장은 모든 기수, 기수 담당자는 맡은 기수만 받음
+════════════════════════════════════════════ */
+const AP_FCM = { apiKey:'AIzaSyCq15IzC8HbAjrSBO8JR7Z8WVtYlwd6yvA', authDomain:'godflix-ac3b7.firebaseapp.com', projectId:'godflix-ac3b7', storageBucket:'godflix-ac3b7.firebasestorage.app', messagingSenderId:'1083892073898', appId:'1:1083892073898:web:86662690df8a7cc1fb57d3' };
+const AP_VAPID = 'BO35IgOVE2--iYz-_mV4T7X-JTJ-pFe23MqdeF95ghvBSTN29bOcBut7mgDSSsIvdHLJigxlB3mFhzpJIVP2AM8';
+let _apM = null;
+function apIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function apCan() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext; }
+function apK(k) { return 'gf_adm_push_' + k + '_' + ((ME && ME.id) || 'boss'); }
+function apGet(k) { try { return localStorage.getItem(apK(k)) || ''; } catch(e) { return ''; } }
+function apSet(k, v) { try { if (v === null) localStorage.removeItem(apK(k)); else localStorage.setItem(apK(k), v); } catch(e) {} }
+function apOn() { return !!apGet('tk') && 'Notification' in window && Notification.permission === 'granted'; }
+function apDev() { return apIOS() ? 'iPhone' : /Android/i.test(navigator.userAgent) ? 'Android' : 'PC'; }
+function apScript(src) { return new Promise((ok, no) => { if (document.querySelector('script[src="' + src + '"]')) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('load')); document.head.appendChild(s); }); }
+async function apToken() {
+  if (!_apM) _apM = (async () => {
+    await apScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+    await apScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+    if (!firebase.apps.length) firebase.initializeApp(AP_FCM);
+    return firebase.messaging();
+  })().catch(e => { _apM = null; throw e; });
+  const m = await _apM;
+  const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  return m.getToken({ vapidKey: AP_VAPID, serviceWorkerRegistration: reg });
+}
+async function apEnable() {
+  if (!apCan()) { showToast(apIOS() ? '아이폰은 이 관리자 화면을 홈 화면에 추가해서 열어야 알림을 받을 수 있어요' : '이 브라우저는 폰 알림을 받을 수 없어요. 크롬이나 삼성 인터넷에서 열어 주세요'); return; }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { showToast(perm === 'denied' ? '알림이 막혀 있어요. 폰 설정 ▸ 알림에서 이 사이트를 허용해 주세요' : '알림 \'허용\'을 누르면 받을 수 있어요'); apRender(); return; }
+    showToast('📲 알림을 켜는 중…');
+    const token = await apToken(); if (!token) throw new Error('no token');
+    const r = await api({ action: 'g_adm_push', pw: ADMIN_PW, op: 'on', token, dev: apDev() });
+    if (!r || !r.on) throw new Error((r && r.error) || 'fail');
+    apSet('tk', token); apSet('at', String(Date.now())); apSet('no', null);
+    apCloseAsk();
+    showToast('✅ 알림을 켰어요. 느낀점·질문·화면 오류가 생기면 이 기기로 알려 드릴게요');
+  } catch(e) { showToast('⚠️ 알림을 켜지 못했어요. 잠시 후 다시 해 주세요'); }
+  apRender();
+}
+async function apDisable() {
+  const tk = apGet('tk');
+  if (tk) { try { await api({ action: 'g_adm_push', pw: ADMIN_PW, op: 'off', token: tk }); } catch(e) {} }
+  apSet('tk', null); apSet('at', null); apSet('no', '1');
+  showToast('🔕 이 기기의 관리자 알림을 껐어요');
+  apRender();
+}
+async function apTest() {
+  const tk = apGet('tk'); if (!tk) return;
+  showToast('📲 시험 알림을 보내는 중…');
+  try {
+    const r = await api({ action: 'g_adm_push', pw: ADMIN_PW, op: 'test', token: tk });
+    const p = (r && r.push) || {};
+    if (r && r.success && p.sent > 0) showToast('✅ 시험 알림을 보냈어요. 몇 초 안에 와요');
+    else if (r && r.success && p.removed > 0) { apSet('tk', null); showToast('⚠️ 이 기기 알림 주소가 바뀌었어요. 다시 켜 주세요'); apRender(); }
+    else showToast('⚠️ ' + ((r && r.error) || p.error || '보내지 못했어요'));
+  } catch(e) { showToast('⚠️ 서버 연결 실패'); }
+}
+async function apRender() {
+  const box = document.getElementById('ap-box'); if (!box) return;
+  const who = ME && !ME.all ? '맡으신 기수' : '모든 기수';
+  if (!apCan()) {
+    box.innerHTML = `<p style="font-size:13px;color:var(--g3);line-height:1.7">${apIOS() ? '아이폰은 Safari에서 이 관리자 화면을 <b>공유 ▸ 홈 화면에 추가</b>한 뒤, 홈 화면에 생긴 아이콘으로 열어야 알림을 받을 수 있어요.' : '이 브라우저는 폰 알림을 받을 수 없어요. 크롬이나 삼성 인터넷에서 열어 주세요.'}</p>`;
+    return;
+  }
+  const blocked = Notification.permission === 'denied';
+  let on = apOn(), n = 0;
+  try { const r = await api({ action: 'g_adm_push', pw: ADMIN_PW, op: 'status', token: apGet('tk') }); if (r && r.success) { n = r.devices || 0; if (on && !r.on) { on = false; apSet('tk', null); } } } catch(e) {}
+  box.innerHTML = `<div style="font-size:13px;line-height:1.8">
+    <div>${on ? '<span class="coh-st">켜짐</span> 이 기기로 알림이 와요' : blocked ? '<span style="color:#ff8a80;font-weight:700">막힘</span> 폰(브라우저) 설정에서 이 사이트 알림이 막혀 있어요. 설정 ▸ 알림에서 허용해 주세요' : '<span style="color:var(--g3);font-weight:700">꺼짐</span> 이 기기로는 알림이 오지 않아요'}${n ? ` <span style="color:var(--g3)">· 알림 켠 기기 ${n}대</span>` : ''}</div>
+    <div style="color:var(--g3);font-size:12px">· ${who}의 ✍️ 느낀점·❓ 질문·💌 편지 답장, 🧯 화면 오류가 생기면 바로 와요 (오류는 10분에 한 번으로 묶어요)<br>· 알림을 누르면 이 관리자 화면의 그 탭이 열려요</div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">${on ? '<button class="btn-secondary" onclick="apTest()">📨 시험 알림 보내기</button><button class="btn-danger" onclick="apDisable()">🔕 이 기기 알림 끄기</button>' : blocked ? '' : '<button class="btn-primary" onclick="apEnable()">📲 이 기기로 알림 받기</button>'}</div></div>`;
+}
+// 로그인하면 한 번 물어봄 ('안 받을래요'를 고르면 이 기기에서는 다시 묻지 않음 — 설정 탭에서 언제든 켤 수 있음)
+function apMaybeAsk() {
+  if (!ADMIN_PW || !apCan() || apOn() || apGet('no') || Notification.permission === 'denied' || document.getElementById('ap-ask')) return;
+  const b = document.createElement('div'); b.id = 'ap-ask';
+  b.style.cssText = 'background:rgba(127,224,160,.10);border:1px solid rgba(127,224,160,.4);color:#cfeedd;padding:10px 16px;margin:12px 4%;border-radius:8px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;';
+  b.innerHTML = '<span style="flex:1;min-width:200px">📲 수강생이 <b>느낀점·질문</b>을 남기거나 <b>화면 오류</b>가 나면 이 기기로 바로 알려 드릴까요?</span><button onclick="apNo()" style="background:none;border:1px solid rgba(255,255,255,.25);color:#ccc;border-radius:6px;padding:6px 12px;cursor:pointer;font-family:var(--font)">안 받을래요</button><button onclick="apEnable()" style="background:#2ecc71;color:#000;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;font-family:var(--font)">알림 받기</button>';
+  const app = document.getElementById('admin-app'); app.insertBefore(b, app.children[1] || null);
+}
+function apNo() { apSet('no', '1'); apCloseAsk(); showToast('알겠어요. 필요하면 설정 탭 ▸ 📲 내 폰으로 알림 받기에서 켤 수 있어요'); }
+function apCloseAsk() { const b = document.getElementById('ap-ask'); if (b) b.remove(); }
+// 기기 알림 주소는 가끔 바뀜 → 일주일에 한 번 조용히 다시 알려 줌
+async function apRefresh() {
+  if (!apCan() || !apOn()) return;
+  if (Date.now() - Number(apGet('at') || 0) < 7 * 864e5) return;
+  try { const t = await apToken(); if (t) { const r = await api({ action: 'g_adm_push', pw: ADMIN_PW, op: 'on', token: t, dev: apDev() }); if (r && r.on) { apSet('tk', t); apSet('at', String(Date.now())); } } } catch(e) {}
+}
+// 알림을 눌러 들어온 경우: ?tab=feedback&gk=기수 → 그 기수의 그 탭으로
+function apGoto(u) {
+  try {
+    const q = new URL(u, location.href).searchParams, tab = q.get('tab'), gk = q.get('gk');
+    if (!tab) return;
+    if (gk && gk !== GK && ((ME && ME.cohorts) || []).some(c => c.id === gk)) { try { localStorage.setItem('gf_adm_gk', gk); sessionStorage.setItem('gf_adm_goto', tab); } catch(e) {} location.replace(location.pathname); return; }
+    if (['feedback', 'settings'].includes(tab)) switchTab(tab);
+  } catch(e) {}
+}
+function apGotoFromLink() {
+  let want = '';
+  try { want = sessionStorage.getItem('gf_adm_goto') || ''; sessionStorage.removeItem('gf_adm_goto'); } catch(e) {}
+  if (location.search.indexOf('tab=') >= 0) { const u = location.href; history.replaceState(null, '', location.pathname); apGoto(u); }
+  else if (want) switchTab(want);
+}
+// 알림 받는 기수를 바꾸면(로그인 전에 눌러 들어옴) 로그인 뒤 그 기수로
+(function () {
+  try {
+    const q = new URLSearchParams(location.search), gk = q.get('gk'), tab = q.get('tab');
+    if (gk && tab) { localStorage.setItem('gf_adm_gk', gk); sessionStorage.setItem('gf_adm_goto', tab); }
+  } catch(e) {}
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.gfOpen && ADMIN_PW && /tab=/.test(e.data.gfOpen)) apGoto(e.data.gfOpen); });
+
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.14-3';
+const APP_VER='2026.12.27-1';
 (function(){
   const PAGE=()=>location.pathname;
   let newVer=null, shown=false;
