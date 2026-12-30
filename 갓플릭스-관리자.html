@@ -743,7 +743,7 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
   <nav class="adm-tabs">
     <button class="adm-tab active" id="mt-dashboard" onclick="switchTab('dashboard')"><span class="tab-icon">📊</span><span class="tab-text">대시보드</span></button>
     <button class="adm-tab" id="mt-videos"    onclick="switchTab('videos')"><span class="tab-icon">🎬</span><span class="tab-text">영상 관리</span></button>
-    <button class="adm-tab" id="mt-students"  onclick="switchTab('students')"><span class="tab-icon">👥</span><span class="tab-text">수강생별</span></button>
+    <button class="adm-tab" id="mt-students"  onclick="switchTab('students')"><span class="tab-icon">👥</span><span class="tab-text">수강생별</span><span class="fb-dot" id="su-dot" style="display:none"></span></button>
     <button class="adm-tab" id="mt-analysis"  onclick="switchTab('analysis')"><span class="tab-icon">📈</span><span class="tab-text">분석</span></button>
     <button class="adm-tab" id="mt-feedback"  onclick="switchTab('feedback')"><span class="tab-icon">✍️</span><span class="tab-text">소통</span><span class="fb-dot" id="fb-unread" style="display:none"></span></button>
     <button class="adm-tab" id="mt-notice"    onclick="switchTab('notice')"><span class="tab-icon">📢</span><span class="tab-text">공지</span></button>
@@ -948,6 +948,16 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
     </div>
     <div id="st-view-all"><div id="stu-grid"><div class="spinner"></div></div></div>
     <div id="st-view-mgmt" style="display:none;">
+      <div class="panel" id="su-panel" style="margin-bottom:12px;display:none;border-color:rgba(245,197,24,.35);">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="panel-title" style="margin:0">🙋 가입 신청 <span id="su-sum" style="font-size:13px;color:var(--gold);font-weight:700"></span></div>
+          <span style="flex:1"></span>
+          <button class="adm-btn" onclick="loadSignups()">🔄 새로고침</button>
+        </div>
+        <div style="font-size:12px;color:var(--g3);margin-top:4px;">수강생이 앱에서 회원가입을 하면 여기에 와요. 승인해야 들어올 수 있어요. 명단에 같은 이름이 있으면 그 명단과 연결돼요.</div>
+        <div id="su-list" style="margin-top:10px"></div>
+        <details id="su-done-wrap" style="margin-top:8px;display:none"><summary style="cursor:pointer;font-size:12.5px;color:var(--g3)">처리한 신청 보기</summary><div id="su-done" style="margin-top:6px"></div></details>
+      </div>
       <div class="panel" id="blk-panel" style="margin-bottom:12px;display:none;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <div class="panel-title" style="margin:0">🚫 접속 막은 분의 접속 시도 <span id="blk-sum" style="font-size:13px;color:var(--g3);font-weight:600"></span></div>
@@ -3007,7 +3017,7 @@ async function loadAll(retry = 0) {
     loadLive(true); liveTick();
     loadTodayCount(true);
     loadCare(false);
-    setTimeout(() => { apGotoFromLink(); apMaybeAsk(); apRefresh(); }, 1500);   // 📲 관리자 폰 알림
+    setTimeout(() => { apGotoFromLink(); apMaybeAsk(); apRefresh(); loadSignups(true); }, 1500);   // 📲 관리자 폰 알림 · 🙋 가입 신청 수
     // 일자별(오늘)도 미리 받아 두기 → 탭을 열면 바로 보임
     api({ action: 'daily', pw: ADMIN_PW, days: 14, date: '' }).then(r => { if (r && !r.error) { acSet('daily_today', r); } }).catch(() => {});
   }
@@ -4123,7 +4133,7 @@ function openStudentDetail(name){
   if (sel) sel.value=name;
   renderStudentDetail();
 }
-function switchStudentSub(s){['all','mgmt','detail'].forEach(m=>{const b=document.getElementById('st-'+m+'-btn');if(b)b.classList.toggle('active',m===s);const v=document.getElementById('st-view-'+m);if(v)v.style.display=m===s?'block':'none';});if(s==='all')renderStudentCards();if(s==='mgmt'){loadStudentList();loadRosterCheck();}}
+function switchStudentSub(s){['all','mgmt','detail'].forEach(m=>{const b=document.getElementById('st-'+m+'-btn');if(b)b.classList.toggle('active',m===s);const v=document.getElementById('st-view-'+m);if(v)v.style.display=m===s?'block':'none';});if(s==='all')renderStudentCards();if(s==='mgmt'){loadStudentList();loadRosterCheck();loadSignups();}}
 // 🚫 접속 막기 / 풀기 — 계정·명단·시청 기록은 그대로, 이 기수 로그인만 막음
 async function blockStudent(name, on){
   if (on && !confirm(`'${name}' 님의 접속을 막을까요?\n\n· 이 기수로 로그인할 수 없고, 지금 열어 둔 화면도 바로 끊겨요\n· 명단과 시청 기록은 그대로 남아요\n· 막은 뒤 들어오려고 하면 기록이 남고 알려 드려요`)) return;
@@ -4131,6 +4141,58 @@ async function blockStudent(name, on){
   try {
     const r = await api({ action: 'block_student', pw: ADMIN_PW, name, on: on ? '1' : '0' });
     if (r && r.success) { showToast(on ? `🚫 ${name} 님 접속을 막았어요` : `✅ ${name} 님이 다시 들어올 수 있어요`); loadStudentList(); loadBlockedLog(); }
+    else showToast('❌ ' + ((r && r.error) || '처리하지 못했어요'));
+  } catch(e) { showToast('❌ 서버 연결 실패'); }
+}
+// 🙋 가입 신청 — 승인하면 그때부터 로그인 (명단에 같은 이름이 있으면 그 명단과 연결)
+let _suItems = [];
+async function loadSignups(quiet){
+  const p = document.getElementById('su-panel'), box = document.getElementById('su-list'), dot = document.getElementById('su-dot');
+  try {
+    const r = await api({ action: 'g_signup_list', pw: ADMIN_PW });
+    if (!r || !r.success) return;
+    _suItems = r.items || [];
+    const n = _suItems.length;
+    if (dot) { dot.style.display = n ? '' : 'none'; dot.textContent = n; }
+    if (!p || !box) return;
+    p.style.display = (n || (r.done || []).length) ? 'block' : 'none';
+    document.getElementById('su-sum').textContent = n ? `· 기다리는 분 ${n}명` : '';
+    const cs = ((ME && ME.cohorts) || []).filter(c => c.state !== '종료');
+    const csOpt = (cs.length ? cs : ((ME && ME.cohorts) || [])).map(c => `<option value="${escHtml(c.id)}" ${c.id === GK ? 'selected' : ''}>${escHtml(c.name)}</option>`).join('');
+    box.innerHTML = n ? _suItems.map((x, i) => {
+      const m = x.match && x.match[0];
+      const where = m ? `<span style="color:#7fe0a0;font-weight:700">📋 ${escHtml(m.cohorts.map(c => c.name).join(', '))} 명단에 있어요</span>` : `<span style="color:var(--gold);font-weight:700">명단에 없는 분</span>`;
+      const act = m
+        ? `<button class="btn-primary" style="padding:7px 14px;font-size:13px" onclick="signupOk(${i})">✅ 승인 (명단과 연결)</button>`
+        : `<select id="su-c-${i}" class="su-sel" style="background:var(--surface2);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:6px;padding:6px 8px;font-size:12.5px;font-family:var(--font)">${csOpt}</select>
+           <select id="su-g-${i}" class="su-sel" style="background:var(--surface2);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:6px;padding:6px 8px;font-size:12.5px;font-family:var(--font)"><option value="수강생">👥 수강생</option><option value="인섬교">⚡ 인섬교</option></select>
+           <button class="btn-primary" style="padding:7px 14px;font-size:13px" onclick="signupOk(${i})">✅ 승인 (이 기수에 넣기)</button>`;
+      return `<div class="su-row" data-name="${escHtml(x.name)}" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-bottom:8px;background:var(--surface);border:1px solid rgba(255,255,255,.08);border-radius:8px">
+        <div style="flex:1;min-width:220px"><div style="font-size:14px"><b>${escHtml(x.name)}</b> <span style="font-size:12px;color:var(--g3)">아이디 ${escHtml(x.id)}${x.contact ? ' · ' + escHtml(x.contact) : ''} · ${escHtml(String(x.at).slice(0, 16))}</span></div><div style="font-size:12px;margin-top:3px">${where}</div></div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${act}<button class="btn-danger" style="padding:7px 12px;font-size:13px" onclick="signupNo(${i})">거절</button></div></div>`;
+    }).join('') : '<p style="font-size:13px;color:var(--g3)">기다리는 신청이 없어요.</p>';
+    const done = r.done || [], dw = document.getElementById('su-done-wrap');
+    if (dw) { dw.style.display = done.length ? '' : 'none'; document.getElementById('su-done').innerHTML = done.map(x => `<div style="font-size:12.5px;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.06)"><span style="color:${x.state === '승인' ? '#7fe0a0' : '#ff8a80'};font-weight:700">${x.state === '승인' ? '✅ 승인' : '거절'}</span> <b>${escHtml(x.name)}</b> <span style="color:var(--g3)">${escHtml(x.id)} · ${escHtml(String(x.doneAt).slice(0, 16))} · ${escHtml(x.by)}${x.result ? ' · ' + escHtml(x.result) : ''}</span></div>`).join(''); }
+  } catch(e) { if (!quiet && box) box.innerHTML = '<p class="empty" style="font-size:13px">불러오지 못했어요</p>'; }
+}
+async function signupOk(i){
+  const x = _suItems[i]; if (!x) return;
+  const m = x.match && x.match[0];
+  const q = { action: 'g_signup_ok', pw: ADMIN_PW, sid: x.sid };
+  if (m) q.acc = m.acc;
+  else { q.c = (document.getElementById('su-c-' + i) || {}).value || GK; q.grade = (document.getElementById('su-g-' + i) || {}).value || '수강생'; }
+  try {
+    const r = await api(q);
+    if (r && r.success) { showToast(`✅ ${x.name} 님을 승인했어요. 이제 아이디 ${x.id}로 들어올 수 있어요`); loadSignups(); loadStudentList(); }
+    else showToast('❌ ' + ((r && r.error) || '승인하지 못했어요'));
+  } catch(e) { showToast('❌ 서버 연결 실패'); }
+}
+async function signupNo(i){
+  const x = _suItems[i]; if (!x) return;
+  if (!confirm(`'${x.name}' 님의 가입 신청을 거절할까요?\n거절하면 그 아이디로 들어올 수 없어요. (다시 신청할 수는 있어요)`)) return;
+  try {
+    const r = await api({ action: 'g_signup_no', pw: ADMIN_PW, sid: x.sid });
+    if (r && r.success) { showToast(`${x.name} 님의 신청을 거절했어요`); loadSignups(); }
     else showToast('❌ ' + ((r && r.error) || '처리하지 못했어요'));
   } catch(e) { showToast('❌ 서버 연결 실패'); }
 }
@@ -4461,7 +4523,7 @@ async function apRender() {
   try { const r = await api({ action: 'g_adm_push', pw: ADMIN_PW, op: 'status', token: apGet('tk') }); if (r && r.success) { n = r.devices || 0; if (on && !r.on) { on = false; apSet('tk', null); } } } catch(e) {}
   box.innerHTML = `<div style="font-size:13px;line-height:1.8">
     <div>${on ? '<span class="coh-st">켜짐</span> 이 기기로 알림이 와요' : blocked ? '<span style="color:#ff8a80;font-weight:700">막힘</span> 폰(브라우저) 설정에서 이 사이트 알림이 막혀 있어요. 설정 ▸ 알림에서 허용해 주세요' : '<span style="color:var(--g3);font-weight:700">꺼짐</span> 이 기기로는 알림이 오지 않아요'}${n ? ` <span style="color:var(--g3)">· 알림 켠 기기 ${n}대</span>` : ''}</div>
-    <div style="color:var(--g3);font-size:12px">· ${who}의 ✍️ 느낀점·❓ 질문·💌 편지 답장, 🧯 화면 오류, 🚫 막은 분의 접속 시도가 생기면 바로 와요 (오류는 10분에 한 번으로 묶어요)<br>· 알림을 누르면 이 관리자 화면의 그 탭이 열려요</div>
+    <div style="color:var(--g3);font-size:12px">· ${who}의 ✍️ 느낀점·❓ 질문·💌 편지 답장, 🧯 화면 오류, 🙋 가입 신청, 🚫 막은 분의 접속 시도가 생기면 바로 와요 (오류는 10분에 한 번으로 묶어요)<br>· 알림을 누르면 이 관리자 화면의 그 탭이 열려요</div>
     <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">${on ? '<button class="btn-secondary" onclick="apTest()">📨 시험 알림 보내기</button><button class="btn-danger" onclick="apDisable()">🔕 이 기기 알림 끄기</button>' : blocked ? '' : '<button class="btn-primary" onclick="apEnable()">📲 이 기기로 알림 받기</button>'}</div></div>`;
 }
 // 로그인하면 한 번 물어봄 ('안 받을래요'를 고르면 이 기기에서는 다시 묻지 않음 — 설정 탭에서 언제든 켤 수 있음)
@@ -4505,7 +4567,7 @@ function apGotoFromLink() {
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.gfOpen && ADMIN_PW && /tab=/.test(e.data.gfOpen)) apGoto(e.data.gfOpen); });
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.30-1';
+const APP_VER='2026.12.30-2';
 (function(){
   const PAGE=()=>location.pathname;
   let newVer=null, shown=false;
