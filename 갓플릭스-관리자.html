@@ -1248,7 +1248,7 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
         </div>
         <div class="field" style="margin-bottom:10px;">
           <label>새 비밀번호</label>
-          <input type="password" id="adm-pw-new" placeholder="새 비밀번호 (4자 이상)" class="gf-input" style="margin-bottom:0;">
+          <input type="password" id="adm-pw-new" placeholder="새 비밀번호" class="gf-input" style="margin-bottom:0;">
         </div>
         <div class="field" style="margin-bottom:14px;">
           <label>새 비밀번호 확인</label>
@@ -1625,7 +1625,7 @@ function staffForm(id) {
     fieldHtml('이름', `<input type="text" id="sf-name" value="${escHtml(x ? x.name : '')}" placeholder="예: 김서무">`) +
     fieldHtml('권한', `<select id="sf-role"><option value="기수" ${role !== '전체' ? 'selected' : ''}>맡은 기수만</option><option value="전체" ${role === '전체' ? 'selected' : ''}>모든 기수 + 기수 관리 (서무님 등)</option></select>`) +
     `<div class="field" id="sf-cs-wrap" style="margin-bottom:12px"><label>맡은 기수</label><div style="display:flex;flex-direction:column;gap:6px">${_cohs.slice().reverse().map(c => `<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" class="sf-c" value="${escHtml(c.id)}" ${mine.indexOf(c.id) >= 0 ? 'checked' : ''}> ${escHtml(c.name)}${c.state === '종료' ? ' (끝남)' : ''}</label>`).join('')}</div></div>` +
-    fieldHtml(x ? '새 비밀번호 (바꿀 때만, 6자 이상)' : '처음 비밀번호 (6자 이상)', `<input type="text" id="sf-pw" autocomplete="off" placeholder="${x ? '비워 두면 그대로' : '본인이 로그인한 뒤 설정에서 바꿀 수 있어요'}">`) +
+    fieldHtml(x ? '새 비밀번호 (바꿀 때만)' : '처음 비밀번호', `<input type="text" id="sf-pw" autocomplete="off" placeholder="${x ? '비워 두면 그대로' : '본인이 로그인한 뒤 설정에서 바꿀 수 있어요'}">`) +
     `<div style="display:flex;gap:10px;align-items:center"><button class="btn-primary" id="sf-go">저장</button><div class="msg" id="sf-msg"></div></div>`);
   const sync = () => { document.getElementById('sf-cs-wrap').style.display = document.getElementById('sf-role').value === '전체' ? 'none' : ''; };
   document.getElementById('sf-role').onchange = sync; sync();
@@ -1723,7 +1723,7 @@ function showDefaultPwBanner(){
   if (b) return;
   b = document.createElement('div'); b.id = 'default-pw-banner';
   b.style.cssText = 'background:rgba(245,197,24,.12);border:1px solid rgba(245,197,24,.4);color:#f5c518;padding:10px 16px;margin:12px 4%;border-radius:8px;font-size:13px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap;';
-  b.innerHTML = '⚠️ 기본 비밀번호(초기 비밀번호)를 사용 중입니다. 누구나 추측할 수 있으니 설정에서 6자 이상으로 바꿔 주세요. <button onclick="switchTab(\'settings\')" style="background:#f5c518;color:#000;border:none;border-radius:4px;padding:4px 10px;font-weight:700;cursor:pointer;font-family:var(--font)">지금 바꾸기</button>';
+  b.innerHTML = '⚠️ 기본 비밀번호(초기 비밀번호)를 사용 중입니다. 누구나 추측할 수 있으니 설정에서 바꿔 주세요. <button onclick="switchTab(\'settings\')" style="background:#f5c518;color:#000;border:none;border-radius:4px;padding:4px 10px;font-weight:700;cursor:pointer;font-family:var(--font)">지금 바꾸기</button>';
   const app = document.getElementById('admin-app'); app.insertBefore(b, app.children[1] || null);
 }
 let _expiredShown = false;
@@ -2176,7 +2176,6 @@ function changeAdminPw() {
   const msg    = document.getElementById('adm-pw-msg');
   if (!cur || !nw || !cf) { showMsg(msg, '모든 항목을 입력해 주세요.', 'err'); return; }
   if (nw !== cf)          { showMsg(msg, '새 비밀번호가 일치하지 않습니다.', 'err'); return; }
-  if (nw.length < 6)      { showMsg(msg, '비밀번호는 6자 이상이어야 합니다.', 'err'); return; }
   // 서버에서 현재 비밀번호 확인 후 변경 (서버에만 저장됨)
   api({ action: 'change_admin_pw', pw: ADMIN_PW, cur, newpw: nw })
     .then(r => {
@@ -4567,7 +4566,7 @@ function apGotoFromLink() {
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.gfOpen && ADMIN_PW && /tab=/.test(e.data.gfOpen)) apGoto(e.data.gfOpen); });
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.30-2';
+const APP_VER='2026.12.30-3';
 (function(){
   const PAGE=()=>location.pathname;
   let newVer=null, shown=false;
