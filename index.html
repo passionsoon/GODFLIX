@@ -194,6 +194,12 @@ input{outline:none;font-family:'Pretendard Variable','Pretendard',-apple-system,
 /* 🔑 비밀번호를 잊었어요 */
 .login-forgot{display:block;margin:16px auto 0;background:none;border:0;color:var(--g2);font-size:13.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 10px;font-family:'Pretendard Variable','Pretendard',-apple-system,sans-serif;}
 .login-forgot:hover{color:#fff;}
+.login-signup{display:block;width:100%;margin:14px 0 0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.22);color:#e5e5e5;border-radius:8px;padding:12px 10px;font-size:14.5px;cursor:pointer;font-family:'Pretendard Variable','Pretendard',-apple-system,sans-serif;}
+.login-signup b{color:#fff}
+.login-signup:hover{border-color:#e50914;}
+.su-lbl{font-size:12.5px;color:#aaa;margin:2px 0 -4px;}
+.su-ok{font-size:14px;line-height:1.7;color:#ddd;}
+.su-ok b{color:#fff}
 .pwh-box{display:none;margin-top:10px;padding:16px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.04);text-align:left;}
 .pwh-box.show{display:block;animation:fadeUp .2s ease;}
 .pwh-title{font-size:15px;font-weight:700;color:#fff;margin-bottom:4px;}
@@ -1632,6 +1638,7 @@ html{-webkit-overflow-scrolling:touch;}
       </div>
       <button class="btn-enter" id="confirm-btn" onclick="confirmLogin()">입장하기</button>
       <div class="login-err" id="error-msg"></div>
+      <button type="button" class="login-signup" id="su-open" onclick="openSignup()">처음 오셨나요? <b>회원가입</b></button>
       <button type="button" class="login-forgot" id="pwh-toggle" onclick="togglePwHelp()" aria-expanded="false">비밀번호를 잊었어요</button>
       <div class="pwh-box" id="pwh-box">
         <div class="pwh-title">🔑 담당 선생님께 비밀번호 문의</div>
@@ -2176,6 +2183,7 @@ async function verifyLogin(idVal, pwVal) {
       const j = await gasApi({ action: 'login', id: String(idVal).trim(), pw: String(pwVal).trim() });
       if (j && j.success && j.user) return { user: j.user, tok: j.token || '', cohorts: j.cohorts || [], cohort: j.cohort || null };
       if (j && j.needSetPw) return { needSetPw: true, id: j.id || idVal };
+      if (j && j.signup) return { invalid: true, signup: true, name: j.name || '', error: j.error || '회원가입을 먼저 해 주세요.' };
       if (j && j.invalid) return { invalid: true, error: j.error || '아이디 또는 비밀번호가 올바르지 않습니다.' };
       return { error: (j && j.error) || '서버 응답 오류' };
     } catch (e) {
@@ -2727,6 +2735,44 @@ function firstPwDialog(id){
     };
   });
 }
+// 🙋 회원가입 신청 → 담당 선생님(관리자)이 승인하면 그때부터 로그인
+function openSignup(name){
+  if(document.getElementById('su-pick')) return;
+  const ov=document.createElement('div');
+  ov.className='coh-pick'; ov.id='su-pick';
+  const esc=v=>String(v||'').replace(/[<>&"]/g,'');
+  ov.innerHTML='<div class="coh-box" id="su-box" style="max-height:92vh;overflow:auto"><div class="coh-t">🙋 회원가입</div>'+
+    '<div class="coh-s">적어 주시면 담당 선생님이 확인하고 승인해 드려요. 승인되면 이 아이디와 비밀번호로 들어올 수 있어요.</div>'+
+    '<div class="su-lbl">이름</div><input class="fp-in" id="su-name" maxlength="20" placeholder="이름 (예: 홍길동)" autocomplete="name" value="'+esc(name)+'">'+
+    '<div class="su-lbl">아이디</div><input class="fp-in" id="su-id" maxlength="30" placeholder="아이디 (한글·영문·숫자 2자 이상)" autocomplete="username" autocapitalize="off" autocorrect="off">'+
+    '<div class="su-lbl">비밀번호</div><input type="password" class="fp-in" id="su-pw" placeholder="비밀번호 (4자 이상)" autocomplete="new-password">'+
+    '<input type="password" class="fp-in" id="su-pw2" placeholder="비밀번호 한 번 더" autocomplete="new-password">'+
+    '<div class="su-lbl">연락처 (선택)</div><input class="fp-in" id="su-ct" maxlength="40" placeholder="010-0000-0000" inputmode="tel" autocomplete="tel">'+
+    '<div class="fp-err" id="su-err"></div>'+
+    '<button class="fp-ok" id="su-ok">가입 신청하기</button><button class="fp-x" id="su-x">취소</button></div>';
+  document.body.appendChild(ov);
+  const $s=id=>ov.querySelector('#'+id);
+  setTimeout(()=>($s('su-name').value?$s('su-id'):$s('su-name')).focus(),60);
+  $s('su-x').onclick=()=>ov.remove();
+  $s('su-ok').onclick=async()=>{
+    const nm=$s('su-name').value.replace(/\s+/g,' ').trim(), id=$s('su-id').value.trim(), p1=$s('su-pw').value.trim(), p2=$s('su-pw2').value.trim(), ct=$s('su-ct').value.trim(), e=$s('su-err'), ok=$s('su-ok');
+    if(nm.length<2){ e.textContent='이름을 적어 주세요'; return; }
+    if(!/^[A-Za-z0-9가-힣._@-]{2,30}$/.test(id)){ e.textContent='아이디는 2자 이상 한글·영문·숫자로 적어 주세요 (빈칸 없이)'; return; }
+    if(p1.length<4){ e.textContent='비밀번호는 4자 이상으로 정해 주세요'; return; }
+    if(p1!==p2){ e.textContent='두 번 적은 비밀번호가 달라요'; return; }
+    ok.disabled=true; ok.textContent='보내는 중…'; e.textContent='';
+    try{
+      const j=await gasApi({action:'signup',name:nm,id,pw:p1,contact:ct});
+      if(j&&j.success){
+        $s('su-box').innerHTML='<div class="coh-t">✅ 가입 신청을 보냈어요</div><div class="su-ok">담당 선생님이 확인하고 승인하면 들어올 수 있어요.<br>아이디: <b>'+esc(id)+'</b><br>승인되면 로그인 화면에서 이 아이디와 정한 비밀번호로 들어와 주세요.</div><button class="fp-ok" id="su-done">확인</button>';
+        ov.querySelector('#su-done').onclick=()=>{ ov.remove(); const a=document.getElementById('id-input'); if(a) a.value=id; const pw=document.getElementById('pw-input'); if(pw) pw.value=''; };
+        return;
+      }
+      e.textContent=(j&&j.error)||'보내지 못했어요. 다시 해 주세요';
+    }catch(x){ e.textContent='서버 연결 실패. 잠시 후 다시 눌러 주세요'; }
+    ok.disabled=false; ok.textContent='가입 신청하기';
+  };
+}
 function pickCohort(list, cur){
   return new Promise(res=>{
     const ov=document.createElement('div');
@@ -2857,6 +2903,11 @@ async function confirmLogin(){
     if(!fr) return;
     r=fr; idVal=r.id||idVal;
     document.getElementById('pw-input').value='';
+  }
+  if(r.signup){
+    err.textContent='🙋 '+r.error; err.style.display='block'; resetBtn();
+    setTimeout(()=>openSignup(r.name||''),400);
+    return;
   }
   if(!r.user){
     err.textContent = r.invalid ? '❌ '+r.error : (r.error&&/잠겼/.test(r.error)) ? '🔒 '+r.error : '⚠️ 서버 연결 실패. 잠시 후 다시 눌러보세요.';
@@ -4861,7 +4912,7 @@ function showIosInstallGuide() {
 init();
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.14-3';
+const APP_VER='2026.12.30-2';
 (function(){
   const PAGE=()=>{ const p=location.pathname; return p.endsWith('/')?p+'index.html':p; };
   let newVer=null, shown=false;
