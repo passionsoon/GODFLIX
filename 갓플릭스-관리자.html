@@ -948,6 +948,15 @@ table.matrix tbody tr:hover td.cell-ing{background:rgba(74,158,255,.14);}
     </div>
     <div id="st-view-all"><div id="stu-grid"><div class="spinner"></div></div></div>
     <div id="st-view-mgmt" style="display:none;">
+      <div class="panel" id="blk-panel" style="margin-bottom:12px;display:none;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="panel-title" style="margin:0">🚫 접속 막은 분의 접속 시도 <span id="blk-sum" style="font-size:13px;color:var(--g3);font-weight:600"></span></div>
+          <span style="flex:1"></span>
+          <button class="adm-btn" onclick="loadBlockedLog()">🔄 새로고침</button>
+        </div>
+        <div style="font-size:12px;color:var(--g3);margin-top:4px;">막아 둔 분이 이 기수로 들어오려고 하면 여기에 남아요. 폰 알림을 켜 두셨으면 바로 알려 드려요 (한 분당 10분에 한 번).</div>
+        <div id="blk-list" style="margin-top:8px"></div>
+      </div>
       <div class="panel" id="roster-panel" style="margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <div class="panel-title" style="margin:0">🩺 명단 점검 <span id="rc-sum" style="font-size:13px;color:var(--g3);font-weight:600"></span></div>
@@ -3909,15 +3918,16 @@ async function loadStudentList(){
   const row=u=>`
     <div class="stu-row" style="display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface);border:1px solid rgba(255,255,255,.07);border-radius:8px;margin-bottom:8px;">
       <div style="width:38px;height:38px;border-radius:8px;background:var(--red);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;flex-shrink:0">${escHtml((u.name||u).slice(0,1))}</div>
-      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700">${escHtml(u.name||u)}</div><div style="font-size:12px;color:var(--g3)">ID: ${escHtml(u.id||'-')} · PW: ${u.firstPw?'<span style="color:#ffd27f">처음 들어올 때 정함</span>':(u.hasPassword||u.password)?'••••':'-'}${u.dc?' · <span style="color:#7fe0a0" title="데이터센터 명단에서 자동으로 들어온 분 — 넣고 빼는 것은 데이터센터에서 해 주세요">🔗 데이터센터</span>':''}${u.memo?' · '+escHtml(u.memo):''}${u.others&&u.others.length?` · <span style="color:#7fb7ff">🏫 ${escHtml(u.others.join(', '))}에도 있음</span>`:''}</div></div>
+      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700">${escHtml(u.name||u)}${u.blocked?' <span style="font-size:11px;font-weight:700;color:#ff8a80;background:rgba(255,80,80,.12);border:1px solid rgba(255,80,80,.35);border-radius:10px;padding:1px 7px;margin-left:4px" title="이 기수로 로그인할 수 없어요. 명단·시청 기록은 그대로예요">🚫 접속 막음</span>':''}</div><div style="font-size:12px;color:var(--g3)">ID: ${escHtml(u.id||'-')} · PW: ${u.firstPw?'<span style="color:#ffd27f">처음 들어올 때 정함</span>':(u.hasPassword||u.password)?'••••':'-'}${u.dc?' · <span style="color:#7fe0a0" title="데이터센터 명단에서 자동으로 들어온 분 — 넣고 빼는 것은 데이터센터에서 해 주세요">🔗 데이터센터</span>':''}${u.memo?' · '+escHtml(u.memo):''}${u.others&&u.others.length?` · <span style="color:#7fb7ff">🏫 ${escHtml(u.others.join(', '))}에도 있음</span>`:''}</div></div>
       <select class="grade-sel" data-n="${escHtml(u.name||u)}" data-v="${escHtml(gradeOf3(u.grade))}" onchange="saveGrade(this)" title="구분 바꾸기 (관리자 화면에만 보여요)">${['수강생','인섬교','관리자'].map(gv=>`<option value="${gv}" ${gradeOf3(u.grade)===gv?'selected':''}>${gv==='수강생'?'👥':gv==='인섬교'?'⚡':'👑'} ${gv}</option>`).join('')}</select>
       <input class="mgr-in" list="mgr-dl" placeholder="담당자" value="${escHtml(u.mgr||'')}" data-n="${escHtml(u.name||u)}" data-v="${escHtml(u.mgr||'')}" onchange="saveMgr(this)" title="담당자 (전도사님·섬기는 분)">
       <button class="btn-icon" onclick="editStudent('${(u.name||u).replace(/'/g,"\\'")}')">✏️ 고치기</button>
       ${moveTargets().length?`<button class="btn-icon" onclick="moveStudentForm('${(u.name||u).replace(/'/g,"\\'")}')">🔀 이동</button>`:''}
       <button class="btn-icon" onclick="resetPassword('${(u.name||u).replace(/'/g,"\\'")}')">🔑 비번 초기화</button>
+      <button class="btn-icon" style="${u.blocked?'color:#7fe0a0':'color:#ff8a80'}" onclick="blockStudent('${(u.name||u).replace(/'/g,"\\'")}',${u.blocked?0:1})" title="${u.blocked?'다시 들어올 수 있게 해요':'명단·기록은 그대로 두고 이 기수 로그인만 막아요'}">${u.blocked?'✅ 막기 풀기':'🚫 접속 막기'}</button>
       <button class="btn-danger" onclick="deleteStudent('${(u.name||u).replace(/'/g,"\\'")}')">삭제</button>
     </div>`;
-  const byName={}; users.forEach(u=>{ byName[u.name||u]=u; }); _stuByName=byName; loadMoveList();
+  const byName={}; users.forEach(u=>{ byName[u.name||u]=u; }); _stuByName=byName; loadMoveList(); loadBlockedLog();
   c.innerHTML=stuGroups(users.map(u=>u.name||u), n=>gradeOf3((byName[n]||{}).grade)).map(([label,icon,list,staff])=>!list.length?'':
     `<details class="stu-group${staff?' staff':''}" open><summary>${icon} ${label} <span class="cnt">${list.length}명</span><span class="arw">▼</span></summary>${list.map(n=>row(byName[n])).join('')}</details>`).join('');}
   catch(e){c.innerHTML=`<p class="empty" style="color:var(--red)">로드 실패: ${e.message}</p>`;}
@@ -4114,6 +4124,27 @@ function openStudentDetail(name){
   renderStudentDetail();
 }
 function switchStudentSub(s){['all','mgmt','detail'].forEach(m=>{const b=document.getElementById('st-'+m+'-btn');if(b)b.classList.toggle('active',m===s);const v=document.getElementById('st-view-'+m);if(v)v.style.display=m===s?'block':'none';});if(s==='all')renderStudentCards();if(s==='mgmt'){loadStudentList();loadRosterCheck();}}
+// 🚫 접속 막기 / 풀기 — 계정·명단·시청 기록은 그대로, 이 기수 로그인만 막음
+async function blockStudent(name, on){
+  if (on && !confirm(`'${name}' 님의 접속을 막을까요?\n\n· 이 기수로 로그인할 수 없고, 지금 열어 둔 화면도 바로 끊겨요\n· 명단과 시청 기록은 그대로 남아요\n· 막은 뒤 들어오려고 하면 기록이 남고 알려 드려요`)) return;
+  if (!on && !confirm(`'${name}' 님이 다시 들어올 수 있게 할까요?`)) return;
+  try {
+    const r = await api({ action: 'block_student', pw: ADMIN_PW, name, on: on ? '1' : '0' });
+    if (r && r.success) { showToast(on ? `🚫 ${name} 님 접속을 막았어요` : `✅ ${name} 님이 다시 들어올 수 있어요`); loadStudentList(); loadBlockedLog(); }
+    else showToast('❌ ' + ((r && r.error) || '처리하지 못했어요'));
+  } catch(e) { showToast('❌ 서버 연결 실패'); }
+}
+async function loadBlockedLog(){
+  const p = document.getElementById('blk-panel'), box = document.getElementById('blk-list'); if (!p || !box) return;
+  try {
+    const r = await api({ action: 'blocked_log', pw: ADMIN_PW });
+    const list = (r && r.list) || [];
+    const anyBlocked = Object.values(_stuByName || {}).some(u => u && u.blocked);
+    p.style.display = (list.length || anyBlocked) ? 'block' : 'none';
+    document.getElementById('blk-sum').textContent = list.length ? `· ${list.length}번` : '';
+    box.innerHTML = list.length ? list.slice(0, 50).map(x => `<div style="display:flex;gap:10px;align-items:center;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px"><span style="color:var(--g3);min-width:128px">${escHtml(String(x.at).slice(0,16))}</span><b>${escHtml(x.name)}</b><span style="color:${/틀림/.test(x.how)?'var(--g3)':'#ff8a80'}">${escHtml(x.how)}</span></div>`).join('') : '<p style="font-size:13px;color:var(--g3)">아직 접속 시도가 없어요.</p>';
+  } catch(e) { box.innerHTML = '<p class="empty" style="font-size:13px">불러오지 못했어요</p>'; }
+}
 
 /* ── CSV EXPORT ── */
 function exportCSV(){
@@ -4430,7 +4461,7 @@ async function apRender() {
   try { const r = await api({ action: 'g_adm_push', pw: ADMIN_PW, op: 'status', token: apGet('tk') }); if (r && r.success) { n = r.devices || 0; if (on && !r.on) { on = false; apSet('tk', null); } } } catch(e) {}
   box.innerHTML = `<div style="font-size:13px;line-height:1.8">
     <div>${on ? '<span class="coh-st">켜짐</span> 이 기기로 알림이 와요' : blocked ? '<span style="color:#ff8a80;font-weight:700">막힘</span> 폰(브라우저) 설정에서 이 사이트 알림이 막혀 있어요. 설정 ▸ 알림에서 허용해 주세요' : '<span style="color:var(--g3);font-weight:700">꺼짐</span> 이 기기로는 알림이 오지 않아요'}${n ? ` <span style="color:var(--g3)">· 알림 켠 기기 ${n}대</span>` : ''}</div>
-    <div style="color:var(--g3);font-size:12px">· ${who}의 ✍️ 느낀점·❓ 질문·💌 편지 답장, 🧯 화면 오류가 생기면 바로 와요 (오류는 10분에 한 번으로 묶어요)<br>· 알림을 누르면 이 관리자 화면의 그 탭이 열려요</div>
+    <div style="color:var(--g3);font-size:12px">· ${who}의 ✍️ 느낀점·❓ 질문·💌 편지 답장, 🧯 화면 오류, 🚫 막은 분의 접속 시도가 생기면 바로 와요 (오류는 10분에 한 번으로 묶어요)<br>· 알림을 누르면 이 관리자 화면의 그 탭이 열려요</div>
     <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">${on ? '<button class="btn-secondary" onclick="apTest()">📨 시험 알림 보내기</button><button class="btn-danger" onclick="apDisable()">🔕 이 기기 알림 끄기</button>' : blocked ? '' : '<button class="btn-primary" onclick="apEnable()">📲 이 기기로 알림 받기</button>'}</div></div>`;
 }
 // 로그인하면 한 번 물어봄 ('안 받을래요'를 고르면 이 기기에서는 다시 묻지 않음 — 설정 탭에서 언제든 켤 수 있음)
@@ -4455,14 +4486,14 @@ function apGoto(u) {
     const q = new URL(u, location.href).searchParams, tab = q.get('tab'), gk = q.get('gk');
     if (!tab) return;
     if (gk && gk !== GK && ((ME && ME.cohorts) || []).some(c => c.id === gk)) { try { localStorage.setItem('gf_adm_gk', gk); sessionStorage.setItem('gf_adm_goto', tab); } catch(e) {} location.replace(location.pathname); return; }
-    if (['feedback', 'settings'].includes(tab)) switchTab(tab);
+    if (['feedback', 'settings', 'students'].includes(tab)) { switchTab(tab); if (tab === 'students') switchStudentSub('mgmt'); }
   } catch(e) {}
 }
 function apGotoFromLink() {
   let want = '';
   try { want = sessionStorage.getItem('gf_adm_goto') || ''; sessionStorage.removeItem('gf_adm_goto'); } catch(e) {}
   if (location.search.indexOf('tab=') >= 0) { const u = location.href; history.replaceState(null, '', location.pathname); apGoto(u); }
-  else if (want) switchTab(want);
+  else if (want) { switchTab(want); if (want === 'students') switchStudentSub('mgmt'); }
 }
 // 알림 받는 기수를 바꾸면(로그인 전에 눌러 들어옴) 로그인 뒤 그 기수로
 (function () {
@@ -4474,7 +4505,7 @@ function apGotoFromLink() {
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.gfOpen && ADMIN_PW && /tab=/.test(e.data.gfOpen)) apGoto(e.data.gfOpen); });
 
 /* ─ 새 버전 안내: 사이트를 새로 올리면 열려 있는 화면에 '새 버전' 띠를 띄움 ─ */
-const APP_VER='2026.12.27-1';
+const APP_VER='2026.12.30-1';
 (function(){
   const PAGE=()=>location.pathname;
   let newVer=null, shown=false;
